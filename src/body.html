@@ -1,0 +1,480 @@
+<body>
+
+<header class="top">
+  <div class="top-in">
+    <div class="brand">
+      <img id="brandLogo" alt="">
+      <div><b id="brandName">Billing</b><span>Billing</span></div>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <button class="tab" role="tab" id="tab-bill" data-view="bill" aria-selected="true">Invoice</button>
+      <button class="tab" role="tab" id="tab-saved" data-view="saved" aria-selected="false">Saved invoices <span class="n" id="savedCount"></span></button>
+      <button class="tab" role="tab" id="tab-cn" data-view="cn" aria-selected="false">Credit Notes <span class="n" id="cnCount"></span></button>
+      <button class="tab" role="tab" id="tab-saved-cn" data-view="saved-cn" aria-selected="false">Saved CNs <span class="n" id="savedCnCount"></span></button>
+      <button class="tab" role="tab" id="tab-tc" data-view="tc" aria-selected="false">Test Cert</button>
+      <button class="tab" role="tab" id="tab-biz" data-view="biz" aria-selected="false">Settings</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <!-- ============ Invoice ============ -->
+  <section id="view-bill">
+    <div class="head-row">
+      <h1 id="billTitle">Invoice</h1>
+      <span class="pill" id="billState">New</span>
+    </div>
+    <div class="errors" id="errors" hidden></div>
+
+    <div class="desk">
+      <form id="billForm" class="stack" novalidate autocomplete="off">
+        <div class="card">
+          <h2>Supplier</h2>
+          <label class="f">Invoice from <select id="f-agency"></select></label>
+          <p class="hint" id="agencyHint"></p>
+        </div>
+
+        <div class="card">
+          <h2>Invoice details</h2>
+          <div class="grid2">
+            <label class="f">Invoice no <input id="f-no" inputmode="numeric"></label>
+            <label class="f">Invoice date <input id="f-date" type="date"></label>
+            <label class="f">DC no <input id="f-dc"></label>
+            <label class="f">Vehicle no <input id="f-vehicle" class="up" placeholder="TN23BQ3193"></label>
+            <label class="f">Purchase order no <input id="f-po" placeholder="AKM/PUR/2388/26-27"></label>
+            <label class="f">Purchase order date <input id="f-podate" type="date"></label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Invoice to</h2>
+          <div class="grid2">
+            <label class="f full">Customer name
+              <div class="cust-wrap">
+                <input id="b-name" autocomplete="off">
+                <button type="button" class="cust-arrow" id="b-name-btn" aria-label="Show all customers">▼</button>
+                <ul class="cust-drop" id="b-name-drop"></ul>
+              </div>
+            </label>
+            <label class="f full">Address <textarea id="b-addr" rows="3"></textarea></label>
+            <label class="f">GSTIN <input id="b-gstin" class="up" maxlength="15"></label>
+            <label class="f">PAN <input id="b-pan" class="up" maxlength="10"></label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Goods</h2>
+          <div id="items"></div>
+          <datalist id="productList"></datalist>
+          <datalist id="gstList"><option value="0"><option value="5"><option value="12"><option value="18"><option value="28"><option value="40"></datalist>
+          <button type="button" class="btn small" id="addItem">Add another item</button>
+          <p class="hint">Rates for goods on the list come from Settings and can only be changed there, with the password.</p>
+
+          <div class="grid3" style="margin-top:14px">
+            <label class="f full">Tax
+              <select id="t-mode">
+                <option value="auto">Decide From The Two GSTINs</option>
+                <option value="intra">CGST + SGST (Same State)</option>
+                <option value="inter">IGST (Other State)</option>
+              </select>
+            </label>
+            <label class="f">Schemes disc <input id="t-sd" inputmode="decimal" placeholder="0.00"></label>
+            <label class="f">Other disc <input id="t-od" inputmode="decimal" placeholder="0.00"></label>
+            <label class="check" style="align-self:end;padding-bottom:8px"><input id="t-ro" type="checkbox" checked> Round off to the rupee</label>
+          </div>
+          <dl class="totals" id="totals"></dl>
+        </div>
+      </form>
+
+      <div class="sheet-col">
+        <div class="sheet-tools">
+          <label class="f">Copy marking on this print
+            <select id="f-copy">
+              <option value="">All Four, As On The Current Invoice</option>
+              <option value="Original">Original</option>
+              <option value="Duplicate">Duplicate</option>
+              <option value="Triplicate">Triplicate</option>
+              <option value="Extra Copy">Extra Copy</option>
+            </select>
+          </label>
+        </div>
+        <div class="sheet" id="paper"></div>
+        <p class="hint">On mobile, WhatsApp and Email open the share sheet with the PDF already attached — just pick the contact and send. On desktop, download the PDF and attach it manually.</p>
+        <p class="hint" id="sealHint"></p>
+      </div>
+    </div>
+
+    <div class="actions">
+      <div class="actions-row">
+        <button type="button" class="btn primary wide" id="btnPdf">Download PDF</button>
+        <button type="button" class="btn wide" id="btnSave">Save invoice</button>
+        <a class="btn" id="aWa" target="_blank" rel="noopener" href="https://wa.me/">WhatsApp</a>
+        <a class="btn" id="aMail" target="_blank" rel="noopener" href="mailto:">Email</a>
+        <button type="button" class="btn" id="btnNew">New invoice</button>
+        <button type="button" class="btn" id="btnClear">🗑 Clear</button>
+        <button type="button" class="btn cn-btn" id="btnInvCN" style="display:none">+ Credit Note</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Saved ============ -->
+  <section id="view-saved" hidden>
+    <div class="head-row"><h1>Saved invoices</h1></div>
+    <div class="card wide-card saved-toolbar">
+      <label class="f filter-label">Supplier <select id="savedFilter" class="supplier-select"></select></label>
+      <button type="button" class="btn export-btn" id="btnExportXlsx">⬇ Export to Excel</button>
+    </div>
+    <div class="saved-list" id="savedList"></div>
+    <p class="hint" id="syncNote"></p>
+  </section>
+
+  <!-- ============ Credit Notes ============ -->
+  <section id="view-cn" hidden>
+    <div class="head-row">
+      <h1 id="cnTitle">New Credit Note</h1>
+      <span class="pill" id="cnState">New</span>
+    </div>
+    <div class="errors" id="cnErrors" hidden></div>
+
+    <div class="desk-cn">
+      <!-- Col 1: Form -->
+      <form id="cnForm" class="stack" novalidate autocomplete="off">
+        <div class="card">
+          <h2>Supplier</h2>
+          <label class="f">Credit Note from <select id="cn-agency"></select></label>
+        </div>
+
+        <div class="card">
+          <h2>Credit Note Details</h2>
+          <div class="grid2">
+            <label class="f">Credit Note No <input id="cn-no" inputmode="numeric"></label>
+            <label class="f">Credit Note Date <input id="cn-date" type="date"></label>
+            <label class="f">Against Invoice No <input id="cn-orig-no" placeholder="e.g. 3045"></label>
+            <label class="f">Original Invoice Date <input id="cn-orig-date" type="date"></label>
+            <label class="f full">Reason for Credit Note <input id="cn-reason" placeholder="e.g. Goods returned, Rate correction"></label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Credit Note To</h2>
+          <div class="grid2">
+            <label class="f full">Customer name
+              <div class="cust-wrap">
+                <input id="cn-b-name" autocomplete="off">
+                <button type="button" class="cust-arrow" id="cn-b-name-btn" aria-label="Show all customers">▼</button>
+                <ul class="cust-drop" id="cn-b-name-drop"></ul>
+              </div>
+            </label>
+            <label class="f full">Address <textarea id="cn-b-addr" rows="3"></textarea></label>
+            <label class="f">GSTIN <input id="cn-b-gstin" class="up" placeholder="33AAACR5284JIZ9"></label>
+            <label class="f">PAN <input id="cn-b-pan" class="up"></label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Items</h2>
+          <div id="cn-items"></div>
+          <button type="button" class="btn small" id="cnAddItem">+ Add item</button>
+        </div>
+
+        <div class="card">
+          <h2>Tax</h2>
+          <div class="grid2">
+            <label class="f">Tax mode
+              <select id="cn-t-mode">
+                <option value="auto">Auto (5 % if GSTIN present, else 0 %)</option>
+                <option value="gst5">5 % GST (2.5+2.5 CGST/SGST)</option>
+                <option value="gst12">12 % GST (6+6 CGST/SGST)</option>
+                <option value="gst18">18 % GST (9+9 CGST/SGST)</option>
+                <option value="gst28">28 % GST (14+14 CGST/SGST)</option>
+                <option value="nil">Nil-rated / Exempt</option>
+              </select>
+            </label>
+            <label class="f">Round off <input type="checkbox" id="cn-t-ro" checked style="width:auto"></label>
+          </div>
+          <div id="cnPreview" class="preview-box"></div>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn primary" id="btnCnSave">Save Credit Note</button>
+          <button type="button" class="btn" id="btnCnPdf">Download PDF</button>
+          <a class="btn" id="aCnWa" target="_blank" rel="noopener" href="https://wa.me/">WhatsApp</a>
+          <a class="btn" id="aCnMail" target="_blank" rel="noopener" href="mailto:">Email</a>
+          <button type="button" class="btn small danger" id="btnCnNew">New Credit Note</button>
+        </div>
+
+      </form>
+
+      <!-- Col 2: Live Preview pane (wide screens only) -->
+      <div class="cn-preview-pane">
+        <div class="pane-title">
+          <span>Preview</span>
+        </div>
+        <div class="cn-paper-scroll"><div class="sheet" id="cnPaper"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Saved Credit Notes ============ -->
+  <section id="view-saved-cn" hidden>
+    <div class="head-row"><h1>Saved Credit Notes</h1></div>
+    <div class="card wide-card saved-toolbar">
+      <label class="f filter-label">Supplier <select id="cnFilter" class="supplier-select"></select></label>
+      <button type="button" class="btn export-btn" id="btnCnExportXlsx">⬇ Export to Excel</button>
+    </div>
+    <div class="saved-list" id="cnList"></div>
+  </section>
+
+  <!-- ============ Test Certificate ============ -->
+  <section id="view-tc" hidden>
+    <div class="head-row">
+      <h1>Test Certificate</h1>
+      <span class="pill" id="tcState">Ready</span>
+    </div>
+    <div class="desk">
+      <div class="stack" style="max-width:520px">
+        <div class="card">
+          <label class="f">Agency
+            <select id="tc-agency">
+              <option value="lakshmi">Lakshmi Agency</option>
+              <option value="garuda">Garuda Agency</option>
+            </select>
+          </label>
+          <label class="f">Product
+            <select id="tc-product"></select>
+          </label>
+          <label class="f">DC Number
+            <input id="tc-dc" type="text" placeholder="e.g. DC/LAK/2026/001" autocomplete="off">
+          </label>
+          <label class="f">Date
+            <input id="tc-date" type="date">
+          </label>
+          <label class="f">Truck Number
+            <input id="tc-truck" type="text" placeholder="e.g. TN 23 BQ 3193" autocomplete="off">
+          </label>
+        </div>
+        <div id="tc-params-inputs" style="display:none">
+          <div class="card" style="margin-top:8px">
+            <h2 style="margin-bottom:10px;font-size:13px;color:#555">Test Parameters</h2>
+            <table id="tc-params-table" style="width:100%;border-collapse:collapse;font-size:12px">
+              <thead>
+                <tr>
+                  <th style="text-align:left;padding:5px 4px;border-bottom:2px solid #1a73e8;color:#1a73e8">Parameter</th>
+                  <th style="text-align:left;padding:5px 4px;border-bottom:2px solid #1a73e8;color:#1a73e8;width:150px">Result</th>
+                </tr>
+              </thead>
+              <tbody id="tc-params-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="tc-preview-btn">Preview</button>
+          <button class="btn primary" id="tc-save-btn">Save TC</button>
+          <button class="btn" id="tc-pdf-btn">Download PDF</button>
+        </div>
+      </div>
+      <div class="preview-pane" id="tc-preview-pane" style="display:none;margin-top:12px"></div>
+    </div>
+
+    <!-- Saved Test Certificates tree -->
+    <div class="card" style="margin-top:18px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+        <h2 style="margin:0;font-size:14px;color:#1a73e8">Saved Test Certificates <span id="tc-saved-count" style="font-size:11px;color:#888;font-weight:400"></span></h2>
+        <select id="tc-saved-filter" style="font-size:12px;border:1px solid #ccc;border-radius:6px;padding:3px 8px;color:#333">
+          <option value="">All Agencies</option>
+          <option value="lakshmi">Lakshmi Agency</option>
+          <option value="garuda">Garuda Agency</option>
+        </select>
+      </div>
+      <div id="tc-saved-list" style="max-height:340px;overflow-y:auto"></div>
+    </div>
+  </section>
+
+  <!-- ============ Settings ============ -->
+  <section id="view-biz" hidden>
+    <div class="head-row"><h1>Settings</h1><span class="pill" id="bizState">Saved</span></div>
+    <div class="card wide-card">
+      <label class="f">Supplier details to edit <select id="z-agency"></select></label>
+    </div>
+    <div class="biz">
+      <div class="stack">
+        <div class="card">
+          <h2>Letterhead</h2>
+          <div class="grid2">
+            <label class="f full">Business name <input id="z-name"></label>
+            <label class="f full">Line under the name <input id="z-tagline"></label>
+            <label class="f full">Address line 1 <input id="z-addr1"></label>
+            <label class="f full">Address line 2 <input id="z-addr2"></label>
+            <label class="f full">Address line 3 <input id="z-addr3"></label>
+            <label class="f full">Email <input id="z-email" type="email"></label>
+            <label class="f">Phone <input id="z-phone"></label>
+            <label class="f">Cell <input id="z-cell"></label>
+            <label class="f full">Line below the invoice <input id="z-footer"></label>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Tax and numbering</h2>
+          <div class="grid2">
+            <label class="f">GSTIN <input id="z-gstin" class="up" maxlength="15"></label>
+            <label class="f">PAN <input id="z-pan" class="up" maxlength="10"></label>
+            <label class="f">State <input id="z-stateName"></label>
+            <label class="f">Quantity column heading <input id="z-qtyLabel"></label>
+            <label class="f">First invoice number to use <input id="z-startNo" inputmode="numeric"></label>
+          </div>
+          <p class="hint">Each supplier has its own numbering. A new invoice takes the next number after that supplier's highest saved one, and never below this number.</p>
+        </div>
+      </div>
+      <div class="stack">
+        <div class="card">
+          <h2>Bank</h2>
+          <div class="grid2">
+            <label class="f">Bank name <input id="z-bankName"></label>
+            <label class="f">Branch <input id="z-bankBranch"></label>
+            <label class="f">Account no <input id="z-bankAc"></label>
+            <label class="f">IFSC <input id="z-bankIfsc" class="up"></label>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Logo, seal and signature</h2>
+          <div class="imgbox">
+            <div class="thumb" id="th-logo"></div>
+            <div><b>Logo</b><span class="hint">Upload the original logo file for a sharp print.</span>
+              <div class="ops"><label class="btn small">Upload<input type="file" accept="image/*" id="up-logo" hidden></label><button type="button" class="btn small" id="rs-logo">Use scanned logo</button></div></div>
+          </div>
+          <div class="imgbox">
+            <div class="thumb" id="th-seal"></div>
+            <div><b>Seal</b><span class="hint">A photo of the blue seal stamped on white paper works.</span>
+              <div class="ops"><label class="btn small">Upload<input type="file" accept="image/*" id="up-seal" hidden></label><button type="button" class="btn small danger" id="rm-seal">Remove</button></div></div>
+          </div>
+          <div class="imgbox">
+            <div class="thumb" id="th-sign"></div>
+            <div><b>Signature</b><span class="hint">Sign on white paper with a dark pen and photograph it.</span>
+              <div class="ops"><label class="btn small">Upload<input type="file" accept="image/*" id="up-sign" hidden></label><button type="button" class="btn small danger" id="rm-sign">Remove</button></div></div>
+          </div>
+          <label class="check" style="margin-top:8px"><input type="checkbox" id="knock" checked> Remove the paper background from seal and signature photos</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="biz">
+      <div class="card">
+        <h2>Goods and rates</h2>
+        <p class="hint" style="margin-top:0">One list for all three suppliers. Changing it needs the password, and every change is written to the log.</p>
+        <div id="goodsBox"></div>
+        <div id="lockBox"></div>
+      </div>
+      <div class="stack">
+        <div class="card">
+          <h2>Rate change log</h2>
+          <div id="rateLog"></div>
+        </div>
+        <div class="card">
+          <h2>Google Drive sync</h2>
+          <p class="hint" style="margin-top:0" id="gNote">Sign in with Google to automatically sync all invoices across all your devices and send invoices via Gmail with PDF attached.</p>
+          <div class="ops" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
+            <button type="button" class="btn small" id="btnGSignIn">Sign in with Google</button>
+            <button type="button" class="btn small" id="btnGReload" hidden>Reload from Drive</button>
+            <button type="button" class="btn small danger" id="btnGSignOut" hidden>Sign out of Google</button>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Backup</h2>
+          <p class="hint" style="margin-top:0" id="storeNote"></p>
+          <div class="ops" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
+            <button type="button" class="btn small" id="btnBackup">Download backup file</button>
+            <label class="btn small">Restore from backup file<input type="file" accept=".json,application/json" id="up-backup" hidden></label>
+          </div>
+        </div>
+        <!-- Security / PIN settings -->
+        <div class="card">
+          <h3 class="card-title">🔒 Security</h3>
+          <div class="stack" style="gap:10px;">
+            <p style="font-size:.85rem;color:#666;margin:0;">App is protected by a PIN. Use the button below to change your PIN at any time.</p>
+            <button type="button" class="btn small" id="btnChangePIN">Change PIN</button>
+            <hr style="border:none;border-top:1px solid #eee;margin:4px 0;">
+            <p style="font-size:.82rem;color:#888;margin:0;"><b>EmailJS keys</b> (needed for Forgot PIN email)</p>
+            <label class="f"><span>Service ID</span><input id="ejs-service" type="text" placeholder="service_xxxxxxx" autocomplete="off"></label>
+            <label class="f"><span>Template ID</span><input id="ejs-template" type="text" placeholder="template_xxxxxxx" autocomplete="off"></label>
+            <label class="f"><span>Public Key</span><input id="ejs-pubkey" type="text" placeholder="xxxxxxxxxxxxxxxxxxx" autocomplete="off"></label>
+            <button type="button" class="btn small" id="btnSaveEJS">Save EmailJS Keys</button>
+            <p style="font-size:.78rem;color:#aaa;margin:0;">Get these free at <a href="https://www.emailjs.com" target="_blank" rel="noopener">emailjs.com</a> → Email Services + Email Templates.</p>
+          </div>
+        </div>
+        <div class="card" style="display:none" id="_dummy_bk_card">
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="toast" role="status" aria-live="polite" hidden></div>
+
+<!-- ===== PIN Lock Screen ===== -->
+<div id="lockScreen" style="display:none;position:fixed;inset:0;background:linear-gradient(135deg,#1a1a2e 0%,#16213e 50%,#0f3460 100%);z-index:99999;align-items:center;justify-content:center;flex-direction:column;">
+  <div style="text-align:center;color:#fff;width:100%;max-width:360px;padding:32px 24px;">
+    <div style="font-size:3rem;margin-bottom:8px;">🔒</div>
+    <h2 id="lockTitle" style="margin:0 0 6px;font-size:1.4rem;font-weight:700;letter-spacing:.5px;">Lakshmi Agency</h2>
+    <p id="lockSub" style="margin:0 0 32px;font-size:.9rem;color:#a0aec0;">Enter your PIN to continue</p>
+
+    <!-- PIN dots -->
+    <div style="position:relative;display:flex;align-items:center;justify-content:center;margin-bottom:28px;">
+      <div id="pinDots" style="display:flex;justify-content:center;gap:14px;">
+        <span class="pd"></span><span class="pd"></span><span class="pd"></span><span class="pd"></span><span class="pd"></span><span class="pd"></span>
+      </div>
+      <div id="pinPlain" style="display:none;font-size:1.8rem;font-weight:700;color:#fff;letter-spacing:10px;min-width:180px;text-align:center;"></div>
+      <button id="pinEye" title="Show/hide PIN" style="position:absolute;right:-36px;background:transparent;border:none;color:rgba(255,255,255,.6);font-size:1.2rem;cursor:pointer;padding:4px;">👁</button>
+    </div>
+    <style>
+      .pd{width:18px;height:18px;border-radius:50%;background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.5);transition:all .15s;}
+      .pd.filled{background:#fff;border-color:#fff;box-shadow:0 0 8px rgba(255,255,255,.6);}
+      #pinEye:active{color:#fff;}
+      #newPinInp::placeholder,#newPinConf::placeholder{color:rgba(255,255,255,.4);}
+      #lockErr{color:#fc8181;font-size:.85rem;min-height:1.2em;margin-bottom:12px;}
+      #pinGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;max-width:260px;margin:0 auto 20px;}
+      .pk{background:rgba(255,255,255,.12);border:none;border-radius:12px;color:#fff;font-size:1.4rem;font-weight:600;padding:18px;cursor:pointer;transition:background .15s;}
+      .pk:active,.pk:hover{background:rgba(255,255,255,.25);}
+      #lockForgot{background:transparent;border:none;color:#90cdf4;font-size:.85rem;cursor:pointer;text-decoration:underline;margin-top:4px;}
+    </style>
+    <div id="lockErr"></div>
+    <div id="pinGrid">
+      <button class="pk" data-d="1">1</button><button class="pk" data-d="2">2</button><button class="pk" data-d="3">3</button>
+      <button class="pk" data-d="4">4</button><button class="pk" data-d="5">5</button><button class="pk" data-d="6">6</button>
+      <button class="pk" data-d="7">7</button><button class="pk" data-d="8">8</button><button class="pk" data-d="9">9</button>
+      <button class="pk" data-d="del" style="font-size:1rem;">⌫</button>
+      <button class="pk" data-d="0">0</button>
+      <button class="pk" data-d="ok" style="font-size:.95rem;">OK</button>
+    </div>
+    <button id="lockForgot" style="display:none;">Forgot PIN?</button>
+
+    <!-- OTP reset panel (hidden initially) -->
+    <div id="otpPanel" style="display:none;margin-top:16px;">
+      <p style="color:#a0aec0;font-size:.85rem;margin:0 0 12px;">A reset code has been sent to<br><b style="color:#fff;">d.hemakumarr@gmail.com</b></p>
+      <input id="otpInp" type="number" inputmode="numeric" placeholder="Enter reset code" maxlength="6"
+        style="width:100%;padding:12px;border-radius:10px;border:none;font-size:1.1rem;text-align:center;letter-spacing:4px;box-sizing:border-box;margin-bottom:10px;">
+      <button id="otpVerify" class="pk" style="width:100%;border-radius:10px;padding:14px;font-size:1rem;">Verify Code</button>
+      <button id="otpBack" style="background:transparent;border:none;color:#90cdf4;font-size:.82rem;cursor:pointer;margin-top:8px;text-decoration:underline;">← Back to PIN</button>
+    </div>
+
+    <!-- New PIN setup panel -->
+    <div id="newPinPanel" style="display:none;margin-top:16px;">
+      <p style="color:#a0aec0;font-size:.85rem;margin:0 0 10px;">Set a new PIN (4–6 digits)</p>
+      <input id="newPinInp" type="password" inputmode="numeric" maxlength="6" placeholder="New PIN"
+        style="width:100%;padding:12px;border-radius:10px;border:2px solid rgba(255,255,255,.3);font-size:1.3rem;text-align:center;letter-spacing:6px;margin-bottom:8px;box-sizing:border-box;background:#1e2a3a;color:#fff;caret-color:#fff;">
+      <input id="newPinConf" type="password" inputmode="numeric" maxlength="6" placeholder="Confirm PIN"
+        style="width:100%;padding:12px;border-radius:10px;border:2px solid rgba(255,255,255,.3);font-size:1.3rem;text-align:center;letter-spacing:6px;margin-bottom:12px;box-sizing:border-box;background:#1e2a3a;color:#fff;caret-color:#fff;">
+      <button id="newPinSave" class="pk" style="width:100%;border-radius:10px;padding:14px;font-size:1rem;">Save PIN</button>
+    </div>
+  </div>
+</div>
+
+<!-- Google Sign-in Prompt Modal -->
+<div id="gSignInModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;align-items:center;justify-content:center;">
+  <div style="background:#fff;border-radius:16px;padding:32px 28px;max-width:340px;width:90%;text-align:center;box-shadow:0 8px 40px rgba(0,0,0,.25);">
+    <div style="font-size:2.2rem;margin-bottom:12px;">☁️</div>
+    <h2 style="margin:0 0 10px;font-size:1.2rem;color:#1a1a1a;">Connect Google Drive</h2>
+    <p style="margin:0 0 22px;font-size:.9rem;color:#555;line-height:1.5;">Sign in with Google to sync your invoices across all devices and keep invoice numbers in sequence.</p>
+    <button type="button" id="btnGSignInModal" style="width:100%;padding:12px;background:#4285F4;color:#fff;border:none;border-radius:8px;font-size:1rem;font-weight:600;cursor:pointer;margin-bottom:10px;">Sign in with Google</button>
+    <button type="button" id="btnGSignInSkip" style="width:100%;padding:10px;background:transparent;color:#888;border:none;font-size:.85rem;cursor:pointer;">Skip for now (invoices saved locally)</button>
+  </div>
+</div>

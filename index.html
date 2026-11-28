@@ -19,6 +19,7 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
@@ -218,6 +219,7 @@ label.f .cust-wrap input {
       <button class="tab" role="tab" id="tab-saved" data-view="saved" aria-selected="false">Saved invoices <span class="n" id="savedCount"></span></button>
       <button class="tab" role="tab" id="tab-cn" data-view="cn" aria-selected="false">Credit Notes <span class="n" id="cnCount"></span></button>
       <button class="tab" role="tab" id="tab-saved-cn" data-view="saved-cn" aria-selected="false">Saved CNs <span class="n" id="savedCnCount"></span></button>
+      <button class="tab" role="tab" id="tab-tc" data-view="tc" aria-selected="false">Test Cert</button>
       <button class="tab" role="tab" id="tab-biz" data-view="biz" aria-selected="false">Settings</button>
     </nav>
   </div>
@@ -431,6 +433,71 @@ label.f .cust-wrap input {
     <div class="saved-list" id="cnList"></div>
   </section>
 
+  <!-- ============ Test Certificate ============ -->
+  <section id="view-tc" hidden>
+    <div class="head-row">
+      <h1>Test Certificate</h1>
+      <span class="pill" id="tcState">Ready</span>
+    </div>
+    <div class="desk">
+      <div class="stack" style="max-width:520px">
+        <div class="card">
+          <label class="f">Agency
+            <select id="tc-agency">
+              <option value="lakshmi">Lakshmi Agency</option>
+              <option value="garuda">Garuda Agency</option>
+            </select>
+          </label>
+          <label class="f">Product
+            <select id="tc-product"></select>
+          </label>
+          <label class="f">DC Number
+            <input id="tc-dc" type="text" placeholder="e.g. DC/LAK/2026/001" autocomplete="off">
+          </label>
+          <label class="f">Date
+            <input id="tc-date" type="date">
+          </label>
+          <label class="f">Truck Number
+            <input id="tc-truck" type="text" placeholder="e.g. TN 23 BQ 3193" autocomplete="off">
+          </label>
+        </div>
+        <div id="tc-params-inputs" style="display:none">
+          <div class="card" style="margin-top:8px">
+            <h2 style="margin-bottom:10px;font-size:13px;color:#555">Test Parameters</h2>
+            <table id="tc-params-table" style="width:100%;border-collapse:collapse;font-size:12px">
+              <thead>
+                <tr>
+                  <th style="text-align:left;padding:5px 4px;border-bottom:2px solid #1a73e8;color:#1a73e8">Parameter</th>
+                  <th style="text-align:left;padding:5px 4px;border-bottom:2px solid #1a73e8;color:#1a73e8;width:150px">Result</th>
+                </tr>
+              </thead>
+              <tbody id="tc-params-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="tc-preview-btn">Preview</button>
+          <button class="btn primary" id="tc-save-btn">Save TC</button>
+          <button class="btn" id="tc-pdf-btn">Download PDF</button>
+        </div>
+      </div>
+      <div class="preview-pane" id="tc-preview-pane" style="display:none;margin-top:12px"></div>
+    </div>
+
+    <!-- Saved Test Certificates tree -->
+    <div class="card" style="margin-top:18px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+        <h2 style="margin:0;font-size:14px;color:#1a73e8">Saved Test Certificates <span id="tc-saved-count" style="font-size:11px;color:#888;font-weight:400"></span></h2>
+        <select id="tc-saved-filter" style="font-size:12px;border:1px solid #ccc;border-radius:6px;padding:3px 8px;color:#333">
+          <option value="">All Agencies</option>
+          <option value="lakshmi">Lakshmi Agency</option>
+          <option value="garuda">Garuda Agency</option>
+        </select>
+      </div>
+      <div id="tc-saved-list" style="max-height:340px;overflow-y:auto"></div>
+    </div>
+  </section>
+
   <!-- ============ Settings ============ -->
   <section id="view-biz" hidden>
     <div class="head-row"><h1>Settings</h1><span class="pill" id="bizState">Saved</span></div>
@@ -526,12 +593,88 @@ label.f .cust-wrap input {
             <label class="btn small">Restore from backup file<input type="file" accept=".json,application/json" id="up-backup" hidden></label>
           </div>
         </div>
+        <!-- Security / PIN settings -->
+        <div class="card">
+          <h3 class="card-title">🔒 Security</h3>
+          <div class="stack" style="gap:10px;">
+            <p style="font-size:.85rem;color:#666;margin:0;">App is protected by a PIN. Use the button below to change your PIN at any time.</p>
+            <button type="button" class="btn small" id="btnChangePIN">Change PIN</button>
+            <hr style="border:none;border-top:1px solid #eee;margin:4px 0;">
+            <p style="font-size:.82rem;color:#888;margin:0;"><b>EmailJS keys</b> (needed for Forgot PIN email)</p>
+            <label class="f"><span>Service ID</span><input id="ejs-service" type="text" placeholder="service_xxxxxxx" autocomplete="off"></label>
+            <label class="f"><span>Template ID</span><input id="ejs-template" type="text" placeholder="template_xxxxxxx" autocomplete="off"></label>
+            <label class="f"><span>Public Key</span><input id="ejs-pubkey" type="text" placeholder="xxxxxxxxxxxxxxxxxxx" autocomplete="off"></label>
+            <button type="button" class="btn small" id="btnSaveEJS">Save EmailJS Keys</button>
+            <p style="font-size:.78rem;color:#aaa;margin:0;">Get these free at <a href="https://www.emailjs.com" target="_blank" rel="noopener">emailjs.com</a> → Email Services + Email Templates.</p>
+          </div>
+        </div>
+        <div class="card" style="display:none" id="_dummy_bk_card">
+          </div>
+        </div>
       </div>
     </div>
   </section>
 </main>
 
 <div id="toast" role="status" aria-live="polite" hidden></div>
+
+<!-- ===== PIN Lock Screen ===== -->
+<div id="lockScreen" style="display:none;position:fixed;inset:0;background:linear-gradient(135deg,#1a1a2e 0%,#16213e 50%,#0f3460 100%);z-index:99999;align-items:center;justify-content:center;flex-direction:column;">
+  <div style="text-align:center;color:#fff;width:100%;max-width:360px;padding:32px 24px;">
+    <div style="font-size:3rem;margin-bottom:8px;">🔒</div>
+    <h2 id="lockTitle" style="margin:0 0 6px;font-size:1.4rem;font-weight:700;letter-spacing:.5px;">Lakshmi Agency</h2>
+    <p id="lockSub" style="margin:0 0 32px;font-size:.9rem;color:#a0aec0;">Enter your PIN to continue</p>
+
+    <!-- PIN dots -->
+    <div style="position:relative;display:flex;align-items:center;justify-content:center;margin-bottom:28px;">
+      <div id="pinDots" style="display:flex;justify-content:center;gap:14px;">
+        <span class="pd"></span><span class="pd"></span><span class="pd"></span><span class="pd"></span><span class="pd"></span><span class="pd"></span>
+      </div>
+      <div id="pinPlain" style="display:none;font-size:1.8rem;font-weight:700;color:#fff;letter-spacing:10px;min-width:180px;text-align:center;"></div>
+      <button id="pinEye" title="Show/hide PIN" style="position:absolute;right:-36px;background:transparent;border:none;color:rgba(255,255,255,.6);font-size:1.2rem;cursor:pointer;padding:4px;">👁</button>
+    </div>
+    <style>
+      .pd{width:18px;height:18px;border-radius:50%;background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.5);transition:all .15s;}
+      .pd.filled{background:#fff;border-color:#fff;box-shadow:0 0 8px rgba(255,255,255,.6);}
+      #pinEye:active{color:#fff;}
+      #newPinInp::placeholder,#newPinConf::placeholder{color:rgba(255,255,255,.4);}
+      #lockErr{color:#fc8181;font-size:.85rem;min-height:1.2em;margin-bottom:12px;}
+      #pinGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;max-width:260px;margin:0 auto 20px;}
+      .pk{background:rgba(255,255,255,.12);border:none;border-radius:12px;color:#fff;font-size:1.4rem;font-weight:600;padding:18px;cursor:pointer;transition:background .15s;}
+      .pk:active,.pk:hover{background:rgba(255,255,255,.25);}
+      #lockForgot{background:transparent;border:none;color:#90cdf4;font-size:.85rem;cursor:pointer;text-decoration:underline;margin-top:4px;}
+    </style>
+    <div id="lockErr"></div>
+    <div id="pinGrid">
+      <button class="pk" data-d="1">1</button><button class="pk" data-d="2">2</button><button class="pk" data-d="3">3</button>
+      <button class="pk" data-d="4">4</button><button class="pk" data-d="5">5</button><button class="pk" data-d="6">6</button>
+      <button class="pk" data-d="7">7</button><button class="pk" data-d="8">8</button><button class="pk" data-d="9">9</button>
+      <button class="pk" data-d="del" style="font-size:1rem;">⌫</button>
+      <button class="pk" data-d="0">0</button>
+      <button class="pk" data-d="ok" style="font-size:.95rem;">OK</button>
+    </div>
+    <button id="lockForgot" style="display:none;">Forgot PIN?</button>
+
+    <!-- OTP reset panel (hidden initially) -->
+    <div id="otpPanel" style="display:none;margin-top:16px;">
+      <p style="color:#a0aec0;font-size:.85rem;margin:0 0 12px;">A reset code has been sent to<br><b style="color:#fff;">d.hemakumarr@gmail.com</b></p>
+      <input id="otpInp" type="number" inputmode="numeric" placeholder="Enter reset code" maxlength="6"
+        style="width:100%;padding:12px;border-radius:10px;border:none;font-size:1.1rem;text-align:center;letter-spacing:4px;box-sizing:border-box;margin-bottom:10px;">
+      <button id="otpVerify" class="pk" style="width:100%;border-radius:10px;padding:14px;font-size:1rem;">Verify Code</button>
+      <button id="otpBack" style="background:transparent;border:none;color:#90cdf4;font-size:.82rem;cursor:pointer;margin-top:8px;text-decoration:underline;">← Back to PIN</button>
+    </div>
+
+    <!-- New PIN setup panel -->
+    <div id="newPinPanel" style="display:none;margin-top:16px;">
+      <p style="color:#a0aec0;font-size:.85rem;margin:0 0 10px;">Set a new PIN (4–6 digits)</p>
+      <input id="newPinInp" type="password" inputmode="numeric" maxlength="6" placeholder="New PIN"
+        style="width:100%;padding:12px;border-radius:10px;border:2px solid rgba(255,255,255,.3);font-size:1.3rem;text-align:center;letter-spacing:6px;margin-bottom:8px;box-sizing:border-box;background:#1e2a3a;color:#fff;caret-color:#fff;">
+      <input id="newPinConf" type="password" inputmode="numeric" maxlength="6" placeholder="Confirm PIN"
+        style="width:100%;padding:12px;border-radius:10px;border:2px solid rgba(255,255,255,.3);font-size:1.3rem;text-align:center;letter-spacing:6px;margin-bottom:12px;box-sizing:border-box;background:#1e2a3a;color:#fff;caret-color:#fff;">
+      <button id="newPinSave" class="pk" style="width:100%;border-radius:10px;padding:14px;font-size:1rem;">Save PIN</button>
+    </div>
+  </div>
+</div>
 
 <!-- Google Sign-in Prompt Modal -->
 <div id="gSignInModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;align-items:center;justify-content:center;">
@@ -857,10 +1000,11 @@ var InvoiceEngine = (function () {
       contentH = ry2 + (dl.length - 1) * LINE - yB;
       ry2 += dl.length * LINE + ROW_GAP;
     });
-    /* CN landscape page is 210mm tall — use reduced bottomH and MIN_BODY */
-    var bottomH = isCN ? 44 : 58.5, totalH = 5.4, stripH = 4.6;
+    /* CN landscape page is 210mm tall — bottomH raised to 62 so seal/signature
+       matches the invoice; MIN_BODY for CN reduced to 15 to stay within page */
+    var bottomH = isCN ? 62 : 58.5, totalH = 5.4, stripH = 4.6;
     var maxBody = (isCN ? 198 : 282.5) - stripH - bottomH - totalH - yB;
-    var bodyH = Math.max(isCN ? 22 : MIN_BODY, contentH + 4);
+    var bodyH = Math.max(isCN ? 15 : MIN_BODY, contentH + 4);
     var overflow = bodyH > maxBody + 0.01;
     if (overflow) bodyH = maxBody;
     var yBody = yB + bodyH;
@@ -1017,8 +1161,9 @@ var InvoiceEngine = (function () {
         o.push('<rect x="' + p.x.toFixed(2) + '" y="' + p.y.toFixed(2) + '" width="' + p.w.toFixed(2) + '" height="' + p.h.toFixed(2) +
           '" fill="' + esc(p.fill) + '"' + (p.rx ? ' rx="' + p.rx + '"' : '') + '/>');
       } else if (p.t === 'line') {
+        var stroke = p.color || '#111111';
         o.push('<line x1="' + p.x1.toFixed(2) + '" y1="' + p.y1.toFixed(2) + '" x2="' + p.x2.toFixed(2) + '" y2="' + p.y2.toFixed(2) +
-          '" stroke="#111111" stroke-width="' + p.w + '" stroke-linecap="square"/>');
+          '" stroke="' + esc(stroke) + '" stroke-width="' + p.w + '" stroke-linecap="square"/>');
       } else if (p.t === 'text') {
         var anchor = p.align === 'center' ? 'middle' : p.align === 'right' ? 'end' : 'start';
         o.push('<text x="' + p.x.toFixed(2) + '" y="' + p.y.toFixed(2) + '" font-size="' + (p.size * PT).toFixed(3) + '"' +
@@ -1031,7 +1176,7 @@ var InvoiceEngine = (function () {
           '" height="' + p.h.toFixed(2) + '" preserveAspectRatio="none"/>');
       } else if (p.t === 'wm') {
         o.push('<image href="' + esc(p.data) + '" x="' + p.x.toFixed(2) + '" y="' + p.y.toFixed(2) + '" width="' + p.w.toFixed(2) +
-          '" height="' + p.h.toFixed(2) + '" preserveAspectRatio="xMidYMid meet" opacity="0.15"/>');
+          '" height="' + p.h.toFixed(2) + '" preserveAspectRatio="xMidYMid meet" opacity="' + (p.opacity || 0.15) + '"/>');
       }
     });
     o.push('</svg>');
@@ -1051,7 +1196,12 @@ var InvoiceEngine = (function () {
         doc.setDrawColor(rgb[0], rgb[1], rgb[2]);
         doc.rect(p.x, p.y, p.w, p.h, 'F');
         doc.setDrawColor(17, 17, 17);
-      } else if (p.t === 'line') { doc.setLineWidth(p.w); doc.line(p.x1, p.y1, p.x2, p.y2); }
+      } else if (p.t === 'line') {
+        doc.setLineWidth(p.w);
+        if (p.color && /^#/.test(p.color)) { var lc = hexToRgb(p.color); doc.setDrawColor(lc[0], lc[1], lc[2]); } else { doc.setDrawColor(17, 17, 17); }
+        doc.line(p.x1, p.y1, p.x2, p.y2);
+        doc.setDrawColor(17, 17, 17);
+      }
       else if (p.t === 'text') {
         if (p.color) { var c = hexToRgb(p.color); doc.setTextColor(c[0], c[1], c[2]); } else doc.setTextColor(0, 0, 0);
         doc.setFont(FONT, p.bold ? 'bold' : 'normal');
@@ -1063,7 +1213,7 @@ var InvoiceEngine = (function () {
       } else if (p.t === 'wm') {
         try {
           doc.saveGraphicsState();
-          doc.setGState(new doc.GState({ opacity: 0.15 }));
+          doc.setGState(new doc.GState({ opacity: p.opacity || 0.15 }));
           /* skip SVG data URIs — PDF can only handle JPEG/PNG */
           if (/^data:image\/svg/i.test(p.data)) { doc.restoreGraphicsState(); return; }
           var fmt = /^data:image\/jpe?g/i.test(p.data) ? 'JPEG' : 'PNG';
@@ -1106,9 +1256,219 @@ var InvoiceEngine = (function () {
     };
   }
 
+  /* ================================================================
+     TEST CERTIFICATE LAYOUT
+     Renders an A4 portrait test certificate for minerals/powders.
+     cert = { agency, product, dc, date, truck, params[] }
+     biz   = agency config object
+     images= { logo, seal, sign, wm }
+  ================================================================ */
+  function layoutCert(cert, biz, images, measure) {
+    var P = [];
+    /* Match invoice margins exactly */
+    var Lx = 8, Rx = 202, Ty = 10;
+    var MID = (Lx + Rx) / 2; // 105mm
+
+    function rect(x, y, w, h, fill, rx) { P.push({ t: 'rect', x: x, y: y, w: w, h: h, fill: fill || '#f8f9fa', rx: rx || 0 }); }
+    function line(x1, y1, x2, y2, lw) { P.push({ t: 'line', x1: x1, y1: y1, x2: x2, y2: y2, w: lw || 0.3 }); }
+    function text(s, x, y, size, bold, align, maxW, color) {
+      s = clean(s);
+      if (!s) return 0;
+      var w = measure(s, size, bold);
+      if (maxW && w > maxW) { size = Math.max(size * maxW / w, size * 0.55); w = measure(s, size, bold); }
+      P.push({ t: 'text', s: s, x: x, y: y, size: size, bold: !!bold, align: align || 'left', w: w, color: color || null });
+      return w;
+    }
+    function image(img, bx, by, bw, bh, ha, va) {
+      if (!img || !img.data || !img.w || !img.h) return;
+      var k = Math.min(bw / img.w, bh / img.h), w = img.w * k, h = img.h * k;
+      var x = ha === 'left' ? bx : ha === 'right' ? bx + bw - w : bx + (bw - w) / 2;
+      var y = va === 'top' ? by : va === 'bottom' ? by + bh - h : by + (bh - h) / 2;
+      P.push({ t: 'img', data: img.data, x: x, y: y, w: w, h: h });
+    }
+
+    var BLUE = '#1a73e8', RED = '#ea4335', YELLOW = '#fbbc04', GREEN = '#34a853';
+
+    /* 1. Watermark — same as invoice (120×120, default opacity 0.15) */
+    (function () {
+      var wm = (images && images.wm) || (images && images.logo);
+      if (!wm || !wm.data || !wm.w || !wm.h) return;
+      var maxW = 120, maxH = 120;
+      var k = Math.min(maxW / wm.w, maxH / wm.h), w = wm.w * k, h = wm.h * k;
+      P.unshift({ t: 'wm', data: wm.data, x: MID - w / 2, y: 148.5 - h / 2, w: w, h: h });
+    }());
+
+    /* 2. Page border — all 4 Google colours on each side (thin, certificate-only feature) */
+    var bdr = 0.8;
+    var pgW = 210, pgH = 297;
+    var gColors = [BLUE, RED, YELLOW, GREEN];
+    var segW = pgW / 4, segH = pgH / 4;
+    gColors.forEach(function(c, i) {
+      rect(i * segW, 0,          segW, bdr, c);
+      rect(i * segW, pgH - bdr,  segW, bdr, c);
+      rect(0,          i * segH, bdr, segH, c);
+      rect(pgW - bdr,  i * segH, bdr, segH, c);
+    });
+
+    /* 3. Logo — same position/size as invoice */
+    var logoX = (images && images.agency) === 'lakshmi' ? Lx - 8 : Lx - 2;
+    image(images && images.logo, logoX, Ty - 3, 55, 54, 'center', 'center');
+
+    /* 4. Top accent bar — 4-colour, same as invoice (inside content area, Ty - 2) */
+    var barW = (Rx - Lx) / 4;
+    rect(Lx, Ty - 2, barW, 2.2, BLUE); rect(Lx + barW, Ty - 2, barW, 2.2, RED);
+    rect(Lx + barW * 2, Ty - 2, barW, 2.2, YELLOW); rect(Lx + barW * 3, Ty - 2, barW, 2.2, GREEN);
+
+    /* 5. Agency name — same styling as invoice */
+    var nm = proper(biz.name) || 'Agency';
+    var nameSize = 44, nw = measure(nm, nameSize, true);
+    if (nw > 130) nameSize = nameSize * 130 / nw;
+    var tag = proper(biz.tagline);
+    var hdShift = (images && images.agency) === 'apr' ? 7 : 0;
+    text(nm, MID + 4 + hdShift, tag ? Ty + 16.5 : Ty + 21, nameSize, true, 'center');
+    if (tag) text(tag, MID + 4 + hdShift, Ty + 23, 12.5, false, 'center', 130);
+    [biz.addr1, biz.addr2, biz.addr3].forEach(function (a, i) {
+      if (tag) text(proper(a), MID + hdShift, Ty + 31.5 + i * 7.8, 17.5, false, 'center', 150);
+      else     text(proper(a), MID + hdShift, Ty + 30.5 + i * 8.5, 19,   false, 'center', 150);
+    });
+    if (clean(biz.email)) text('Email: ' + biz.email, Lx + 6, Ty + 52, 9, true, 'left', 80);
+    var ph = [];
+    if (clean(biz.phone)) ph.push('Phone: ' + clean(biz.phone));
+    if (clean(biz.cell))  ph.push('Cell: '  + clean(biz.cell));
+    if (ph.length) text(ph.join(',   '), Rx - 1.5, Ty + 53, 9, true, 'right', 95);
+
+    /* 6. Header divider + "TEST CERTIFICATE" section band — transparent, blue text + border lines only */
+    var y = Ty + 55.5;
+    line(Lx, y, Rx, y, 0.35);
+    text('TEST CERTIFICATE', MID, y + 6.1, 15, true, 'center', null, BLUE);
+    y += 8.5;
+    line(Lx, y, Rx, y, 0.3);
+
+    /* 7. Product name + DC/Date/Truck info — matching invoice "details" section style */
+    var infoY = y + 2;
+    var lx = Lx + 4, vx = Lx + 32, leftW = MID - vx - 4;
+    var rx2 = MID + 2, vx2 = MID + 34, rightW = Rx - vx2 - 2;
+    function field2(label, val, lxF, vxF, wF) {
+      text(label, lxF, infoY, 9.5, true);
+      text(': ' + (clean(val) || '—'), vxF, infoY, 9.5, false, 'left', wF);
+      infoY += 4.5;
+    }
+    if (clean(cert.product)) {
+      text(proper(cert.product), MID, infoY + 3, 13, true, 'center', 180, BLUE);
+      infoY += 9;
+    }
+    var col2Start = MID + 2;
+    /* Row 1 */
+    text('DC No',    lx,        infoY, 9.5, true);
+    text(': ' + (clean(cert.dc)    || '—'), vx,         infoY, 9.5, false, 'left', leftW);
+    text('Date',     col2Start, infoY, 9.5, true);
+    text(': ' + (cert.date ? dateLong(cert.date) : '—'), col2Start + 20, infoY, 9.5, false, 'left', rightW);
+    infoY += 5;
+    /* Row 2 */
+    text('Truck No', lx,        infoY, 9.5, true);
+    text(': ' + (clean(cert.truck) || '—'), vx,         infoY, 9.5, false, 'left', leftW);
+    text('GST No',   col2Start, infoY, 9.5, true);
+    text(': ' + (clean(biz.gstin)  || '—'), col2Start + 20, infoY, 9.5, false, 'left', rightW);
+    infoY += 5;
+
+    /* Divider before table */
+    line(Lx, infoY + 2, Rx, infoY + 2, 0.3);
+
+    /* 8. Parameters table — 3 columns: Raw Material (merged) | Parameter | Result */
+    var tblY = infoY + 7;
+    var tblW = Rx - Lx;
+    var tblX = Lx;
+    /* Column widths: Raw Material ~22%, Parameter ~48%, Result ~30% */
+    var rmW  = tblW * 0.22;           /* Raw Material — merged, centred */
+    var prW  = tblW * 0.48;           /* Parameter — left-aligned */
+    var rsW  = tblW - rmW - prW;      /* Result — left-aligned */
+    var hdrH = 10;
+
+    /* Blue header rect */
+    rect(tblX, tblY, tblW, hdrH, BLUE);
+
+    /* Header column dividers — light on dark */
+    P.push({ t: 'line', x1: tblX + rmW,       y1: tblY + 1, x2: tblX + rmW,       y2: tblY + hdrH - 1, w: 0.4, color: '#6aaaf8' });
+    P.push({ t: 'line', x1: tblX + rmW + prW,  y1: tblY + 1, x2: tblX + rmW + prW,  y2: tblY + hdrH - 1, w: 0.4, color: '#6aaaf8' });
+
+    /* Header text — all centred in white */
+    text('Raw Material', tblX + rmW / 2,              tblY + 7.2, 10.5, true, 'center', rmW - 2,       '#ffffff');
+    text('Parameter',    tblX + rmW + prW / 2,         tblY + 7.2, 10.5, true, 'center', prW - 4,       '#ffffff');
+    text('Result',       tblX + rmW + prW + rsW / 2,   tblY + 7.2, 10.5, true, 'center', rsW - 2,       '#ffffff');
+
+    /* Data rows */
+    var params = cert.params || [];
+    var rowH = 10;
+    var totalDataH = params.length * rowH;
+
+    /* Raw Material merged cell — single vertical divider line spanning all rows */
+    var dataTopY = tblY + hdrH;
+    var dataBotY = dataTopY + totalDataH;
+    /* Merged cell vertical right border */
+    P.push({ t: 'line', x1: tblX + rmW, y1: dataTopY, x2: tblX + rmW, y2: dataBotY, w: 0.4, color: '#1a73e8' });
+    /* Merged cell text — centred horizontally and vertically in the merged area */
+    var rmLabel = proper(cert.product) || '';
+    if (rmLabel && totalDataH > 0) {
+      text(rmLabel, tblX + rmW / 2, dataTopY + totalDataH / 2 + 3.5, 10, true, 'center', rmW - 3);
+    }
+
+    params.forEach(function (row, i) {
+      var ry = dataTopY + i * rowH;
+      /* Parameter and Result cells — left-aligned */
+      text(clean(row.name),   tblX + rmW + 3,              ry + 7, 10, false, 'left', prW - 5);
+      text(clean(row.result), tblX + rmW + prW + 3,        ry + 7, 10, false, 'left', rsW - 4);
+      /* Row separator */
+      P.push({ t: 'line', x1: tblX, y1: ry + rowH, x2: tblX + tblW, y2: ry + rowH, w: 0.15, color: '#c8d8f0' });
+      /* Parameter / Result divider */
+      P.push({ t: 'line', x1: tblX + rmW + prW, y1: ry, x2: tblX + rmW + prW, y2: ry + rowH, w: 0.2, color: '#c0d4f0' });
+    });
+
+    /* Table outer frame */
+    var tblBotY = tblY + hdrH + params.length * rowH;
+    P.push({ t: 'line', x1: tblX,          y1: tblY,    x2: tblX,          y2: tblBotY, w: 0.5, color: '#1a73e8' });
+    P.push({ t: 'line', x1: tblX + tblW,   y1: tblY,    x2: tblX + tblW,   y2: tblBotY, w: 0.5, color: '#1a73e8' });
+    P.push({ t: 'line', x1: tblX,          y1: tblBotY, x2: tblX + tblW,   y2: tblBotY, w: 0.5, color: '#1a73e8' });
+
+    /* 9. Declaration */
+    var declY = tblBotY + 8;
+    text('We hereby certify that the above product has been tested and found conforming to the specified parameters.',
+      MID, declY, 9.5, false, 'center', 180);
+
+    /* 10. Seal + Signature — on right side; seal anchored, signature overlaps right half of seal */
+    (function () {
+      var sigY = declY + 10;
+      var sealSz = 30;
+      var signW = Math.min((Rx - Lx) * 0.42, 40), signH = Math.min(sealSz * 0.72, 22);
+      /* anchor seal so combined seal+sign ends at Rx - 8 */
+      var sealX = Rx - 8 - signW - sealSz / 2;
+      var signX = sealX + sealSz / 2;   /* signature starts at seal midpoint — overlaps right half */
+      if (images && images.seal) image(images.seal, sealX, sigY, sealSz, sealSz, 'center', 'center');
+      if (images && images.sign) image(images.sign, signX, sigY + (sealSz - signH) / 2, signW, signH, 'left', 'center');
+      var sigLineY = sigY + sealSz + 2;
+      var midCol = sealX + sealSz / 2 + signW / 2;
+      line(sealX - 2, sigLineY, sealX + sealSz / 2 + signW + 2, sigLineY, 0.3);
+      text('For ' + nm, midCol, sigLineY + 5, 9.5, true, 'center', sealSz / 2 + signW + 4);
+    }());
+
+    /* 11. Bottom content frame — complete box, no accent bar */
+    var yBox = 285;
+    line(Lx, yBox, Rx, yBox, 0.4);
+    text('This is a computer generated test certificate.', Rx - 2, yBox + 3.5, 7.5, false, 'right');
+    /* Outer border: complete rectangle enclosing entire content area.
+       Top starts at Ty-2 so it sits above the top accent bar; bottom at yBox+7. */
+    var yBoxBot = yBox + 7;
+    var yTop    = Ty - 2;    /* flush with the top colour strip */
+    line(Lx, yTop,    Rx, yTop,    0.4);
+    line(Lx, yBoxBot, Rx, yBoxBot, 0.4);
+    line(Lx, yTop,    Lx, yBoxBot, 0.4);
+    line(Rx, yTop,    Rx, yBoxBot, 0.4);
+
+    return { prims: P, pageW: 210, pageH: 297 };
+  }
+
   return {
     num: num, r2: r2, f2: f2, clean: clean, proper: proper, stateCode: stateCode, dateLong: dateLong, dateSlash: dateSlash,
-    compute: compute, amountWords: amountWords, layout: layout, toSVG: toSVG, toPDF: toPDF, pdfMeasure: pdfMeasure, registerFonts: registerFonts
+    compute: compute, amountWords: amountWords, layout: layout, layoutCert: layoutCert, toSVG: toSVG, toPDF: toPDF, pdfMeasure: pdfMeasure, registerFonts: registerFonts
   };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = InvoiceEngine;
@@ -1152,12 +1512,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = InvoiceEng
   ];
   /* Starting goods list. A blank gst means the source did not give a rate, so the page asks for it. */
   var DEFAULT_PRODUCTS = [
-    { desc: 'Fine Fly Ash In Nellore', hsn: '26219000', rate: '1250', gst: '' },
+    { desc: 'Fine Fly Ash In Nellore', hsn: '26219000', rate: '1250', gst: '5' },
     { desc: 'Lime Stone Powder CaCO3 300 Mesh In Jumbo Bag', hsn: '25210090', rate: '4500', gst: '5' },
     { desc: 'Quartz Silica Powder 300 Mesh B-Grade In Bulker', hsn: '25061020', rate: '5100', gst: '5' },
-    { desc: 'Mineral Gypsum In Jumbo Bag', hsn: '25201010', rate: '6100', gst: '' },
-    { desc: 'Micro Silica Powder 400 Mesh', hsn: '25061020', rate: '5000', gst: '5' },
-    { desc: 'Bauxite Powder 300 Mesh', hsn: '26060090', rate: '9500', gst: '18' },
+    { desc: 'Quartz Silica Powder 300 Mesh B-Grade In Jumbo Bag', hsn: '25061020', rate: '5100', gst: '5' },
+    { desc: 'Mineral Gypsum In Jumbo Bag', hsn: '25201010', rate: '6100', gst: '18' },
+    { desc: 'Micro Silica Powder 400 Mesh In Jumbo Bag', hsn: '25061020', rate: '5000', gst: '5' },
+    { desc: 'Bauxite Powder 300 Mesh In Bulker', hsn: '26060090', rate: '9500', gst: '18' },
+    { desc: 'Bauxite Powder 300 Mesh In Jumbo Bag', hsn: '26060090', rate: '9500', gst: '18' },
     { desc: 'Acrylic Putty Paste 25KG Bag', hsn: '32149010', rate: '765', gst: '18' }
   ];
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -2219,7 +2581,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = InvoiceEng
 
   /* ---------- views, toast, wiring ---------- */
   function showView(name) {
-    ['bill', 'saved', 'cn', 'saved-cn', 'biz'].forEach(function (vw) {
+    ['bill', 'saved', 'cn', 'saved-cn', 'tc', 'biz'].forEach(function (vw) {
       $('view-' + vw).hidden = vw !== name;
       var tab = $('tab-' + vw);
       if (tab) tab.setAttribute('aria-selected', vw === name ? 'true' : 'false');
@@ -2314,7 +2676,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = InvoiceEng
     (curCN.items || [blankItem()]).forEach(function (it, i) {
       var row = document.createElement('div'); row.className = 'item';
       row.innerHTML = '<div class="item-grid">' +
-        '<label class="f i-desc">Description <input data-k="desc" value="' + esc(it.desc || '') + '" list="goodsList"></label>' +
+        '<label class="f i-desc">Description <input data-k="desc" value="' + esc(it.desc || '') + '" list="productList"></label>' +
         '<label class="f i-hsn">HSN <input data-k="hsn" value="' + esc(it.hsn || '') + '" inputmode="numeric" maxlength="8"></label>' +
         '<label class="f i-qty">Qty <input data-k="qty" value="' + esc(it.qty || '') + '" inputmode="decimal"></label>' +
         '<label class="f i-rate">Rate <input data-k="rate" value="' + esc(it.rate || '') + '" inputmode="decimal"></label>' +
@@ -2482,6 +2844,246 @@ if (typeof module !== 'undefined' && module.exports) module.exports = InvoiceEng
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { t.hidden = true; }, 4500);
   }
+
+  /* =====================================================================
+     PIN LOCK MODULE
+     ===================================================================== */
+  (function () {
+    var PIN_KEY = 'lb-pin-hash';
+    var EJS_KEY = 'lb-ejs';
+    var OTP_KEY = 'lb-otp';
+    var pinBuf = '';
+    var lockEl = document.getElementById('lockScreen');
+    var mode = 'unlock'; // 'unlock' | 'setup' | 'otp' | 'newpin'
+
+    /* Simple hash (djb2) — not cryptographic but sufficient for a local PIN */
+    function hashPin(p) {
+      var h = 5381;
+      for (var i = 0; i < p.length; i++) h = (h * 33) ^ p.charCodeAt(i);
+      return (h >>> 0).toString(36);
+    }
+
+    /* Default EmailJS keys — used if Settings → Security hasn't been filled yet */
+    var EJS_DEFAULTS = {
+      service:  'service_zycvtjp',
+      template: 'template_wsuy428',
+      pubkey:   'RKQbBX0SGhQHiT9xd',
+      email:    'd.hemakumarr@gmail.com'
+    };
+    function getEJS() {
+      try {
+        var stored = JSON.parse(localStorage.getItem(EJS_KEY) || 'null') || {};
+        return {
+          service:  stored.service  || EJS_DEFAULTS.service,
+          template: stored.template || EJS_DEFAULTS.template,
+          pubkey:   stored.pubkey   || EJS_DEFAULTS.pubkey,
+          email:    stored.email    || EJS_DEFAULTS.email
+        };
+      } catch (e) { return EJS_DEFAULTS; }
+    }
+
+    function showLock(m) {
+      mode = m || 'unlock';
+      lockEl.style.display = 'flex';
+      document.getElementById('otpPanel').style.display = 'none';
+      document.getElementById('newPinPanel').style.display = 'none';
+      document.getElementById('pinGrid').style.display = 'grid';
+      document.getElementById('pinDots').style.display = 'flex';
+      document.getElementById('lockForgot').style.display = 'none';
+      document.getElementById('lockErr').textContent = '';
+      pinBuf = '';
+      updateDots();
+      if (m === 'setup') {
+        document.getElementById('lockTitle').textContent = 'Set Up Your PIN';
+        document.getElementById('lockSub').textContent = 'Choose a 4–6 digit PIN to protect this app';
+        document.getElementById('pinGrid').style.display = 'none';
+        document.getElementById('pinDots').style.display = 'none';
+        document.getElementById('newPinPanel').style.display = 'block';
+        document.getElementById('newPinInp').value = '';
+        document.getElementById('newPinConf').value = '';
+        setTimeout(function () { document.getElementById('newPinInp').focus(); }, 100);
+      } else {
+        document.getElementById('lockTitle').textContent = 'Lakshmi Agency';
+        document.getElementById('lockSub').textContent = 'Enter your PIN to continue';
+        document.getElementById('lockForgot').style.display = '';
+      }
+    }
+
+    function hideLock() {
+      lockEl.style.display = 'none';
+    }
+
+    var eyeOn = false;
+    function updateDots() {
+      var dots = document.querySelectorAll('#pinDots .pd');
+      dots.forEach(function (d, i) { d.classList.toggle('filled', i < pinBuf.length); });
+      var plain = document.getElementById('pinPlain');
+      if (plain) plain.textContent = pinBuf;
+    }
+
+    /* ---- eye toggle ---- */
+    document.getElementById('pinEye').addEventListener('click', function () {
+      eyeOn = !eyeOn;
+      var dotsEl = document.getElementById('pinDots');
+      var plainEl = document.getElementById('pinPlain');
+      var eyeEl = document.getElementById('pinEye');
+      if (eyeOn) {
+        dotsEl.style.display = 'none';
+        plainEl.style.display = 'block';
+        eyeEl.textContent = '🙈';
+        eyeEl.style.color = '#fff';
+      } else {
+        dotsEl.style.display = 'flex';
+        plainEl.style.display = 'none';
+        eyeEl.textContent = '👁';
+        eyeEl.style.color = 'rgba(255,255,255,.6)';
+      }
+      updateDots();
+    });
+
+    function tryUnlock() {
+      var stored = localStorage.getItem(PIN_KEY);
+      if (hashPin(pinBuf) === stored) {
+        hideLock();
+      } else {
+        document.getElementById('lockErr').textContent = 'Wrong PIN. Try again.';
+        pinBuf = '';
+        updateDots();
+        setTimeout(function () { document.getElementById('lockErr').textContent = ''; }, 1500);
+      }
+    }
+
+    /* ---- keypad ---- */
+    document.getElementById('pinGrid').addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-d]');
+      if (!btn) return;
+      var d = btn.dataset.d;
+      if (d === 'del') { pinBuf = pinBuf.slice(0, -1); updateDots(); return; }
+      if (d === 'ok') { if (pinBuf.length >= 4) tryUnlock(); return; }
+      if (pinBuf.length < 6) { pinBuf += d; updateDots(); }
+      if (pinBuf.length === 6) tryUnlock(); // auto-submit at 6 digits
+    });
+
+    /* ---- forgot PIN ---- */
+    document.getElementById('lockForgot').addEventListener('click', function () {
+      var ejs = getEJS();
+      if (!ejs.service || !ejs.template || !ejs.pubkey) {
+        document.getElementById('lockErr').textContent = 'EmailJS not configured. Contact the app admin.';
+        return;
+      }
+      var code = Math.floor(100000 + Math.random() * 900000).toString();
+      var exp = Date.now() + 15 * 60 * 1000;
+      localStorage.setItem(OTP_KEY, JSON.stringify({ code: code, exp: exp }));
+      document.getElementById('lockErr').textContent = 'Sending…';
+      emailjs.init(ejs.pubkey);
+      emailjs.send(ejs.service, ejs.template, {
+        to_email: 'd.hemakumarr@gmail.com',
+        reset_code: code,
+        app_name: 'Lakshmi Agency Billing'
+      }).then(function () {
+        document.getElementById('lockErr').textContent = '';
+        document.getElementById('pinGrid').style.display = 'none';
+        document.getElementById('pinDots').style.display = 'none';
+        document.getElementById('lockForgot').style.display = 'none';
+        document.getElementById('lockSub').textContent = 'Check d.hemakumarr@gmail.com for the reset code (valid 15 min)';
+        document.getElementById('otpPanel').style.display = 'block';
+        document.getElementById('otpInp').value = '';
+        setTimeout(function () { document.getElementById('otpInp').focus(); }, 100);
+      }, function () {
+        document.getElementById('lockErr').textContent = 'Email failed. Check EmailJS keys in Settings.';
+      });
+    });
+
+    /* ---- OTP verify ---- */
+    document.getElementById('otpVerify').addEventListener('click', function () {
+      var entered = document.getElementById('otpInp').value.trim();
+      var stored = null;
+      try { stored = JSON.parse(localStorage.getItem(OTP_KEY)); } catch (e) {}
+      if (!stored || Date.now() > stored.exp) {
+        document.getElementById('lockErr').textContent = 'Code expired. Request a new one.';
+        return;
+      }
+      if (entered !== stored.code) {
+        document.getElementById('lockErr').textContent = 'Wrong code. Try again.';
+        return;
+      }
+      localStorage.removeItem(OTP_KEY);
+      /* Show new-PIN panel */
+      document.getElementById('otpPanel').style.display = 'none';
+      document.getElementById('lockSub').textContent = 'Set your new PIN';
+      document.getElementById('newPinPanel').style.display = 'block';
+      document.getElementById('newPinInp').value = '';
+      document.getElementById('newPinConf').value = '';
+      setTimeout(function () { document.getElementById('newPinInp').focus(); }, 100);
+    });
+
+    document.getElementById('otpBack').addEventListener('click', function () { showLock('unlock'); });
+
+    /* ---- save new PIN ---- */
+    function saveNewPin() {
+      var p1 = document.getElementById('newPinInp').value.trim();
+      var p2 = document.getElementById('newPinConf').value.trim();
+      if (!/^\d{4,6}$/.test(p1)) { document.getElementById('lockErr').textContent = 'PIN must be 4–6 digits.'; return; }
+      if (p1 !== p2) { document.getElementById('lockErr').textContent = 'PINs do not match.'; return; }
+      localStorage.setItem(PIN_KEY, hashPin(p1));
+      hideLock();
+    }
+    document.getElementById('newPinSave').addEventListener('click', saveNewPin);
+    document.getElementById('newPinConf').addEventListener('keydown', function (e) { if (e.key === 'Enter') saveNewPin(); });
+
+    /* ---- Settings: Change PIN button ---- */
+    document.addEventListener('click', function (e) {
+      if (e.target && e.target.id === 'btnChangePIN') { showLock('setup'); }
+    });
+
+    /* ---- Settings: Save EmailJS keys ---- */
+    document.addEventListener('click', function (e) {
+      if (e.target && e.target.id === 'btnSaveEJS') {
+        var s = (document.getElementById('ejs-service') || {}).value || '';
+        var t2 = (document.getElementById('ejs-template') || {}).value || '';
+        var p = (document.getElementById('ejs-pubkey') || {}).value || '';
+        if (!s || !t2 || !p) { toast('Fill in all three EmailJS fields first.'); return; }
+        localStorage.setItem(EJS_KEY, JSON.stringify({ service: s.trim(), template: t2.trim(), pubkey: p.trim() }));
+        toast('EmailJS keys saved ✓');
+      }
+    });
+
+    /* ---- Populate EmailJS fields from storage on Settings load ---- */
+    function fillEJSFields() {
+      var ejs = getEJS();
+      var si = document.getElementById('ejs-service');
+      var ti = document.getElementById('ejs-template');
+      var pi = document.getElementById('ejs-pubkey');
+      if (si) si.value = ejs.service || '';
+      if (ti) ti.value = ejs.template || '';
+      if (pi) pi.value = ejs.pubkey || '';
+    }
+    document.querySelectorAll('[data-view="biz"],.tab[data-view="biz"]').forEach(function (el) {
+      el.addEventListener('click', function () { setTimeout(fillEJSFields, 50); });
+    });
+
+    /* ---- Keyboard support on lock screen ---- */
+    document.addEventListener('keydown', function (e) {
+      if (lockEl.style.display === 'none') return;
+      if (mode === 'setup' || mode === 'otp' || mode === 'newpin') return;
+      if (/^[0-9]$/.test(e.key) && pinBuf.length < 6) {
+        pinBuf += e.key; updateDots();
+        if (pinBuf.length === 6) tryUnlock();
+      } else if (e.key === 'Backspace') {
+        pinBuf = pinBuf.slice(0, -1); updateDots();
+      } else if (e.key === 'Enter' && pinBuf.length >= 4) {
+        tryUnlock();
+      }
+    });
+
+    /* ---- Init: show lock or setup ---- */
+    var stored = localStorage.getItem(PIN_KEY);
+    if (!stored) {
+      showLock('setup');
+    } else {
+      showLock('unlock');
+    }
+  })();
 
   loadScreenFonts();
   loadLocal();
@@ -2690,6 +3292,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = InvoiceEng
   $('cn-t-mode').addEventListener('change', refreshCNPreview);
   $('cn-t-ro').addEventListener('change', refreshCNPreview);
   $('cnFilter').addEventListener('change', function () { renderCNList(); });
+  /* Autofill HSN/rate/GST when CN desc matches a product exactly */
+  $('cn-items').addEventListener('input', function (e) {
+    var t = e.target;
+    if (t.dataset && t.dataset.k === 'desc') {
+      var p = listed(t.value);
+      if (p) { applyProduct(t.closest('.item'), p, false); }
+    }
+  });
   /* Block non-numeric keys in CN qty / rate / gst / hsn fields */
   $('cn-items').addEventListener('keydown', function (e) {
     var t = e.target, dk = t.dataset && t.dataset.k;
@@ -2955,6 +3565,332 @@ if (typeof module !== 'undefined' && module.exports) module.exports = InvoiceEng
 
   // initSync() disabled — invoices saved to localStorage + Google Drive when signed in
   // initSync();
+
+  /* ================================================================
+     TEST CERTIFICATE MODULE
+  ================================================================ */
+  (function () {
+    /* Product data for each agency — extracted from the Excel test reports */
+    /* isSSA flag: SSA (Blaine) result is a plain number (cm²/gm), no % symbol */
+    var TC_PRODUCTS = {
+      lakshmi: [
+        {
+          name: 'Quartz Silica Powder 300 Mesh',
+          params: [
+            { name: 'Moisture Content (%)',         isSSA: false },
+            { name: 'SSA (Blaine) cm²/gm',    isSSA: true  },
+            { name: 'Retained on 45 Micron (%)',    isSSA: false },
+            { name: 'Purity (SiO₂) (%)',       isSSA: false }
+          ]
+        },
+        {
+          name: 'Fly Ash',
+          params: [
+            { name: 'Moisture Content (%)',         isSSA: false },
+            { name: 'SSA (Blaine) cm²/gm',    isSSA: true  },
+            { name: 'Retained on 45 Micron (%)',    isSSA: false }
+          ]
+        },
+        {
+          name: 'Mineral Gypsum Powder 300 Mesh',
+          params: [
+            { name: 'Moisture Content (%)',         isSSA: false },
+            { name: 'Purity (CaSO₄·2H₂O) (%)', isSSA: false }
+          ]
+        }
+      ],
+      garuda: [
+        {
+          name: 'Lime Stone Powder 300 Mesh',
+          params: [
+            { name: 'Moisture Content (%)',         isSSA: false },
+            { name: 'SSA (Blaine) cm²/gm',    isSSA: true  },
+            { name: 'Retained on 45 Micron (%)',    isSSA: false },
+            { name: 'Purity (CaCO₃) (%)',      isSSA: false }
+          ]
+        },
+        {
+          name: 'Quartz Silica Powder 300 Mesh',
+          params: [
+            { name: 'Moisture Content (%)',         isSSA: false },
+            { name: 'SSA (Blaine) cm²/gm',    isSSA: true  },
+            { name: 'Retained on 45 Micron (%)',    isSSA: false },
+            { name: 'Purity (SiO₂) (%)',       isSSA: false }
+          ]
+        },
+        {
+          name: 'Micro Silica Powder 400 Mesh',
+          params: [
+            { name: 'Moisture Content (%)',         isSSA: false },
+            { name: 'SSA (Blaine) cm²/gm',    isSSA: true  },
+            { name: 'Retained on 45 Micron (%)',    isSSA: false },
+            { name: 'Purity (SiO₂) (%)',       isSSA: false }
+          ]
+        }
+      ]
+    };
+
+    function tcAgency() { return $('tc-agency').value; }
+
+    function renderParamInputs() {
+      var ag = tcAgency();
+      var pidx = parseInt($('tc-product').value, 10);
+      var prod = (TC_PRODUCTS[ag] || [])[pidx] || {};
+      var params = prod.params || [];
+      var tbody = $('tc-params-tbody');
+      tbody.innerHTML = '';
+      params.forEach(function (p, i) {
+        var tr = document.createElement('tr');
+        tr.style.borderBottom = '1px solid #eee';
+        tr.innerHTML =
+          '<td style="padding:5px 4px;vertical-align:middle;font-size:12px">' + p.name + '</td>' +
+          '<td style="padding:3px 4px"><input type="text" id="tc-res-' + i + '" placeholder="Result" autocomplete="new-password" ' +
+          'style="width:100%;font-size:12px;border:1px solid #ccc;border-radius:4px;padding:3px 5px">' +
+          (p.isSSA ? '' : '<span style="font-size:10px;color:#888;display:block;margin-top:1px">enter value only (% added auto)</span>') +
+          '</td>';
+        tbody.appendChild(tr);
+      });
+      $('tc-params-inputs').style.display = '';
+    }
+
+    function populateTcProducts() {
+      var ag = tcAgency();
+      var sel = $('tc-product');
+      sel.innerHTML = '';
+      (TC_PRODUCTS[ag] || []).forEach(function (p, i) {
+        var opt = document.createElement('option');
+        opt.value = i;
+        opt.textContent = p.name;
+        sel.appendChild(opt);
+      });
+      renderParamInputs();
+    }
+
+    function buildCertData() {
+      var ag = tcAgency();
+      var pidx = parseInt($('tc-product').value, 10);
+      var prod = (TC_PRODUCTS[ag] || [])[pidx] || {};
+      var params = (prod.params || []).map(function (p, i) {
+        var reqVal = ($('tc-req-' + i) ? $('tc-req-' + i).value.trim() : '');
+        var resVal = ($('tc-res-' + i) ? $('tc-res-' + i).value.trim() : '');
+        /* Auto-append % for non-SSA params if user typed a bare number */
+        if (!p.isSSA && resVal && !/[%a-zA-Z]/.test(resVal)) {
+          resVal = resVal + '%';
+        }
+        return { name: p.name, required: reqVal, result: resVal, isSSA: !!p.isSSA };
+      });
+      return {
+        agency: ag,
+        product: prod.name || '',
+        params: params,
+        dc: $('tc-dc').value.trim(),
+        date: $('tc-date').value,
+        truck: $('tc-truck').value.trim()
+      };
+    }
+
+    function getImagesForTC(ag) { return imagesOf(ag); }
+    function tcBiz(ag) { return bizOf(ag); }
+
+    function renderTcPreview() {
+      var cert = buildCertData();
+      var ag = cert.agency;
+      var biz = tcBiz(ag);
+      var images = getImagesForTC(ag);
+      /* Use a jsPDF doc for accurate text measurement (same as invoice preview) */
+      if (!(window.jspdf && window.jspdf.jsPDF)) { toast('PDF maker not loaded. Try refreshing.'); return; }
+      var doc = newDoc('portrait');
+      var L = E.layoutCert(cert, biz, images, E.pdfMeasure(doc));
+      var svg = E.toSVG(L);
+      var pane = $('tc-preview-pane');
+      pane.style.display = '';
+      pane.innerHTML = '';
+      var wrapper = document.createElement('div');
+      wrapper.style.cssText = 'max-width:794px;margin:0 auto;box-shadow:0 2px 8px rgba(0,0,0,.18);background:#fff';
+      wrapper.innerHTML = svg;
+      pane.appendChild(wrapper);
+    }
+
+    function downloadTcPdf() {
+      if (!(window.jspdf && window.jspdf.jsPDF)) { toast('PDF maker not loaded. Try refreshing.'); return; }
+      var cert = buildCertData();
+      var ag = cert.agency;
+      var biz = tcBiz(ag);
+      var images = getImagesForTC(ag);
+      var doc = newDoc('portrait');
+      var L = E.layoutCert(cert, biz, images, E.pdfMeasure(doc));
+      E.toPDF(doc, L);
+      var date = cert.date || new Date().toISOString().slice(0, 10);
+      var fname = 'TestCert_' + (ag === 'lakshmi' ? 'LAK' : 'GAR') + '_' + date.replace(/-/g, '') + '.pdf';
+      var blob = doc.output('blob');
+      if (navigator.share && navigator.canShare) {
+        var file = new File([blob], fname, { type: 'application/pdf' });
+        if (navigator.canShare({ files: [file] })) {
+          navigator.share({ files: [file] }).catch(function () { doc.save(fname); });
+          return;
+        }
+      }
+      doc.save(fname);
+    }
+
+    /* ── Saved Test Certificates ──────────────────────────── */
+    var TC_SAVED_KEY = 'tc-saved-certs';
+
+    function tcSavedList() {
+      try { return JSON.parse(lsGet(TC_SAVED_KEY) || '[]'); } catch(e) { return []; }
+    }
+
+    function saveTcCert() {
+      var d = buildCertData();
+      if (!d.product) { alert('Please select a product before saving.'); return; }
+      var list = tcSavedList();
+      var entry = {
+        id: Date.now(),
+        agency: d.agency,
+        product: d.product,
+        dc: d.dc || '',
+        date: d.date || '',
+        truck: d.truck || '',
+        params: d.params,
+        savedAt: new Date().toISOString()
+      };
+      list.unshift(entry);                    /* newest first */
+      lsSet(TC_SAVED_KEY, JSON.stringify(list));
+      renderTcSaved();
+      var btn = $('tc-save-btn');
+      btn.textContent = 'Saved ✓';
+      btn.style.background = '#34a853';
+      setTimeout(function () {
+        btn.textContent = 'Save TC';
+        btn.style.background = '';
+      }, 1800);
+    }
+
+    function deleteTcCert(id) {
+      var list = tcSavedList().filter(function(e){ return e.id !== id; });
+      lsSet(TC_SAVED_KEY, JSON.stringify(list));
+      renderTcSaved();
+    }
+
+    function loadTcCert(entry) {
+      /* Restore agency + product */
+      var agSel = $('tc-agency');
+      if (agSel) {
+        for (var i = 0; i < agSel.options.length; i++) {
+          if (agSel.options[i].value === entry.agency || agSel.options[i].text === entry.agency) {
+            agSel.selectedIndex = i; break;
+          }
+        }
+        populateTcProducts();
+      }
+      var prSel = $('tc-product');
+      if (prSel) {
+        for (var j = 0; j < prSel.options.length; j++) {
+          if (prSel.options[j].text === entry.product || prSel.options[j].value === entry.product) {
+            prSel.selectedIndex = j; break;
+          }
+        }
+        renderParamInputs();
+      }
+      /* Restore header fields */
+      if ($('tc-dc'))    $('tc-dc').value    = entry.dc    || '';
+      if ($('tc-date'))  $('tc-date').value  = entry.date  || '';
+      if ($('tc-truck')) $('tc-truck').value = entry.truck || '';
+      /* Restore param results */
+      if (entry.params) {
+        entry.params.forEach(function(p, idx) {
+          var el = $('tc-res-' + idx);
+          if (el) el.value = p.result || '';
+        });
+      }
+      renderTcPreview();
+      /* Scroll to form */
+      var card = $('tc-agency');
+      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function renderTcSaved() {
+      var list    = tcSavedList();
+      var filter  = ($('tc-saved-filter') || {}).value || '';
+      var cnt     = $('tc-saved-count');
+      var wrap    = $('tc-saved-list');
+      if (!wrap) return;
+
+      if (filter) list = list.filter(function(e){ return e.agency === filter; });
+
+      if (cnt) cnt.textContent = '(' + list.length + ')';
+
+      if (!list.length) {
+        wrap.innerHTML = '<div style="color:#aaa;font-size:12px;text-align:center;padding:18px 0">No saved certificates yet.<br>Fill the form and click <b>Save TC</b>.</div>';
+        return;
+      }
+
+      /* Group by product */
+      var groups = {};
+      list.forEach(function(e) {
+        var key = e.product || 'Unknown';
+        if (!groups[key]) groups[key] = [];
+        groups[key].push(e);
+      });
+
+      var html = '';
+      Object.keys(groups).forEach(function(prod) {
+        html += '<div style="margin-bottom:10px">';
+        html += '<div style="font-size:11px;font-weight:700;color:#1a73e8;padding:4px 6px;background:#e8f0fe;border-radius:5px;margin-bottom:4px;letter-spacing:.4px">'
+              + prod.toUpperCase() + ' <span style="font-weight:400;color:#5f6368">(' + groups[prod].length + ')</span></div>';
+        groups[prod].forEach(function(e) {
+          var dt = e.date || '—';
+          var dc = e.dc   ? 'DC ' + e.dc : '';
+          var saved = new Date(e.savedAt).toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'2-digit' });
+          html += '<div style="display:flex;align-items:center;justify-content:space-between;padding:5px 6px 5px 10px;border-left:3px solid #dadce0;margin-bottom:3px;border-radius:0 5px 5px 0;background:#fafafa">'
+                +   '<div style="flex:1;min-width:0">'
+                +     '<div style="font-size:11.5px;color:#202124;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'
+                +       (dc ? dc + ' &nbsp;·&nbsp; ' : '') + 'Date: ' + dt
+                +     '</div>'
+                +     '<div style="font-size:10px;color:#9aa0a6;margin-top:1px">Saved ' + saved + '</div>'
+                +   '</div>'
+                +   '<div style="display:flex;gap:5px;margin-left:8px;flex-shrink:0">'
+                +     '<button onclick="tcLoadEntry(' + e.id + ')" style="font-size:11px;padding:2px 8px;border:1px solid #1a73e8;color:#1a73e8;background:#fff;border-radius:4px;cursor:pointer">Load</button>'
+                +     '<button onclick="tcDeleteEntry(' + e.id + ')" style="font-size:11px;padding:2px 8px;border:1px solid #ea4335;color:#ea4335;background:#fff;border-radius:4px;cursor:pointer">✕</button>'
+                +   '</div>'
+                + '</div>';
+        });
+        html += '</div>';
+      });
+      wrap.innerHTML = html;
+    }
+
+    /* Expose load/delete globally so inline onclick can reach them */
+    window.tcLoadEntry = function(id) {
+      var entry = tcSavedList().find(function(e){ return e.id === id; });
+      if (entry) loadTcCert(entry);
+    };
+    window.tcDeleteEntry = function(id) {
+      if (confirm('Delete this saved certificate?')) deleteTcCert(id);
+    };
+
+    /* Init */
+    populateTcProducts();
+    renderTcSaved();
+
+    $('tc-agency').addEventListener('change', function () {
+      populateTcProducts();   /* repopulates products then auto-renders via product change */
+      renderTcPreview();
+    });
+    $('tc-product').addEventListener('change', function () {
+      renderParamInputs();
+      renderTcPreview();   /* always auto-render when product changes */
+    });
+    $('tc-preview-btn').addEventListener('click', renderTcPreview);
+    $('tc-save-btn').addEventListener('click', saveTcCert);
+    $('tc-pdf-btn').addEventListener('click', downloadTcPdf);
+    $('tc-date').addEventListener('change', function () {
+      /* auto re-render preview if pane is already visible */
+      if ($('tc-preview-pane').style.display !== 'none') renderTcPreview();
+    });
+    $('tc-saved-filter').addEventListener('change', renderTcSaved);
+  }());
+
 })();
 
 </script>
