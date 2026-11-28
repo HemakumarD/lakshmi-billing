@@ -1324,9 +1324,8 @@ var InvoiceEngine = (function () {
     if (clean(biz.cell))  ph.push('Cell: '  + clean(biz.cell));
     if (ph.length) text(ph.join(',   '), Rx - 1.5, Ty + 53, 9, true, 'right', 95);
 
-    /* 6. Header divider + "TEST CERTIFICATE" section band — matches invoice section bands */
+    /* 6. Header divider + "TEST CERTIFICATE" section band — transparent, blue text + border lines only */
     var y = Ty + 55.5;
-    rect(Lx, y, Rx - Lx, 8.5, '#e8f0fe');
     line(Lx, y, Rx, y, 0.35);
     text('TEST CERTIFICATE', MID, y + 6.1, 15, true, 'center', null, BLUE);
     y += 8.5;
@@ -1381,12 +1380,12 @@ var InvoiceEngine = (function () {
     text('Required',   tblX + col1W + 4,            tblY + 7.2, 10.5, true, 'left', col2W - 6,  '#ffffff');
     text('Result',     tblX + col1W + col2W + 4,    tblY + 7.2, 10.5, true, 'left', col3W - 6,  '#ffffff');
 
-    /* Data rows — alternating #f0f4ff / white, same as invoice */
+    /* Data rows — transparent background, row separator + col divider lines only */
     var params = cert.params || [];
     var rowH = 10;
     params.forEach(function (row, i) {
       var ry = tblY + hdrH + i * rowH;
-      rect(tblX, ry, tblW, rowH, i % 2 === 0 ? '#f0f4ff' : '#ffffff', 0);
+      /* no fill rect — transparent rows so watermark shows through */
       text(clean(row.name),     tblX + 4,                   ry + 7, 10, false, 'left', col1W - 6);
       text(clean(row.required), tblX + col1W + 4,           ry + 7, 10, false, 'left', col2W - 6);
       text(clean(row.result),   tblX + col1W + col2W + 4,   ry + 7, 10, false, 'left', col3W - 6);
@@ -1406,19 +1405,19 @@ var InvoiceEngine = (function () {
     text('We hereby certify that the above product has been tested and found conforming to the specified parameters.',
       MID, declY, 9.5, false, 'center', 180);
 
-    /* 10. Seal + Signature — matching invoice placement style */
+    /* 10. Seal + Signature — seal on left, signature overlaps right half of seal (invoice style) */
     (function () {
       var sigY = declY + 10;
-      var sealSz = 28, signW = 38, signH = 22;
+      var sealSz = 30;
+      var signW = Math.min((Rx - Lx) * 0.42, 40), signH = Math.min(sealSz * 0.72, 22);
       var sealX = Lx + 8;
-      var signX = Rx - signW - 10;
+      var signX = sealX + sealSz / 2;   /* signature starts at seal midpoint — overlaps right half */
       if (images && images.seal) image(images.seal, sealX, sigY, sealSz, sealSz, 'center', 'center');
-      if (images && images.sign) image(images.sign, signX, sigY, signW, signH, 'center', 'center');
+      if (images && images.sign) image(images.sign, signX, sigY + (sealSz - signH) / 2, signW, signH, 'left', 'center');
       var sigLineY = sigY + sealSz + 2;
-      line(sealX - 2, sigLineY, sealX + sealSz + 2, sigLineY, 0.3);
-      line(signX - 2, sigLineY, signX + signW + 2, sigLineY, 0.3);
-      text('Seal', sealX + sealSz / 2, sigLineY + 5, 9.5, false, 'center');
-      text('Authorised Signatory', signX + signW / 2, sigLineY + 5, 9.5, false, 'center');
+      var midCol = sealX + sealSz / 2 + signW / 2;
+      line(sealX - 2, sigLineY, sealX + sealSz / 2 + signW + 2, sigLineY, 0.3);
+      text('For ' + nm, midCol, sigLineY + 5, 9.5, true, 'center', sealSz / 2 + signW + 4);
     }());
 
     /* 11. Bottom content frame + accent bar — matching invoice */
