@@ -1437,17 +1437,16 @@ var InvoiceEngine = (function () {
       text('For ' + nm, midCol, sigLineY + 5, 9.5, true, 'center', sealSz / 2 + signW + 4);
     }());
 
-    /* 11. Bottom content frame + accent bar — matching invoice */
+    /* 11. Bottom content frame — complete box, no accent bar */
     var yBox = 285;
     line(Lx, yBox, Rx, yBox, 0.4);
     text('This is a computer generated test certificate.', Rx - 2, yBox + 3.5, 7.5, false, 'right');
-    /* Bottom 4-colour accent bar */
-    rect(Lx, yBox + 7, barW, 2, BLUE); rect(Lx + barW, yBox + 7, barW, 2, RED);
-    rect(Lx + barW * 2, yBox + 7, barW, 2, YELLOW); rect(Lx + barW * 3, yBox + 7, barW, 2, GREEN);
-
-    /* Content-area frame border (same as invoice) */
-    line(Lx, Ty, Rx, Ty, 0.4); line(Lx, yBox + 12, Rx, yBox + 12, 0.4);
-    line(Lx, Ty, Lx, yBox + 12, 0.4); line(Rx, Ty, Rx, yBox + 12, 0.4);
+    /* Outer border: complete rectangle from top to bottom of content area */
+    var yBoxBot = yBox + 7;
+    line(Lx, Ty,      Rx, Ty,      0.4);
+    line(Lx, yBoxBot, Rx, yBoxBot, 0.4);
+    line(Lx, Ty,      Lx, yBoxBot, 0.4);
+    line(Rx, Ty,      Rx, yBoxBot, 0.4);
 
     return { prims: P, pageW: 210, pageH: 297 };
   }
@@ -3725,7 +3724,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = InvoiceEng
     populateTcProducts();
 
     $('tc-agency').addEventListener('change', populateTcProducts);
-    $('tc-product').addEventListener('change', renderParamInputs);
+    $('tc-product').addEventListener('change', function () {
+      renderParamInputs();
+      if ($('tc-preview-pane').style.display !== 'none') renderTcPreview();
+    });
     $('tc-preview-btn').addEventListener('click', renderTcPreview);
     $('tc-pdf-btn').addEventListener('click', downloadTcPdf);
     $('tc-date').addEventListener('change', function () {
