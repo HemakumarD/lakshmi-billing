@@ -1441,12 +1441,14 @@ var InvoiceEngine = (function () {
     var yBox = 285;
     line(Lx, yBox, Rx, yBox, 0.4);
     text('This is a computer generated test certificate.', Rx - 2, yBox + 3.5, 7.5, false, 'right');
-    /* Outer border: complete rectangle from top to bottom of content area */
+    /* Outer border: complete rectangle enclosing entire content area.
+       Top starts at Ty-2 so it sits above the top accent bar; bottom at yBox+7. */
     var yBoxBot = yBox + 7;
-    line(Lx, Ty,      Rx, Ty,      0.4);
+    var yTop    = Ty - 2;    /* flush with the top colour strip */
+    line(Lx, yTop,    Rx, yTop,    0.4);
     line(Lx, yBoxBot, Rx, yBoxBot, 0.4);
-    line(Lx, Ty,      Lx, yBoxBot, 0.4);
-    line(Rx, Ty,      Rx, yBoxBot, 0.4);
+    line(Lx, yTop,    Lx, yBoxBot, 0.4);
+    line(Rx, yTop,    Rx, yBoxBot, 0.4);
 
     return { prims: P, pageW: 210, pageH: 297 };
   }
@@ -3723,10 +3725,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = InvoiceEng
     /* Init */
     populateTcProducts();
 
-    $('tc-agency').addEventListener('change', populateTcProducts);
+    $('tc-agency').addEventListener('change', function () {
+      populateTcProducts();   /* repopulates products then auto-renders via product change */
+      renderTcPreview();
+    });
     $('tc-product').addEventListener('change', function () {
       renderParamInputs();
-      if ($('tc-preview-pane').style.display !== 'none') renderTcPreview();
+      renderTcPreview();   /* always auto-render when product changes */
     });
     $('tc-preview-btn').addEventListener('click', renderTcPreview);
     $('tc-pdf-btn').addEventListener('click', downloadTcPdf);
