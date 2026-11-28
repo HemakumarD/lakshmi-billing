@@ -1279,7 +1279,7 @@ var InvoiceEngine = (function () {
       if (!wm || !wm.data || !wm.w || !wm.h) return;
       var maxW = 175, maxH = 175;
       var k = Math.min(maxW / wm.w, maxH / wm.h), w = wm.w * k, h = wm.h * k;
-      P.unshift({ t: 'wm', data: wm.data, x: MID - w / 2, y: 148.5 - h / 2, w: w, h: h, opacity: 0.75 });
+      P.unshift({ t: 'wm', data: wm.data, x: MID - w / 2, y: 148.5 - h / 2, w: w, h: h, opacity: 0.30 });
     }());
 
     /* 2. Thin border — all 4 Google colours on EACH side */
@@ -1294,13 +1294,6 @@ var InvoiceEngine = (function () {
       rect(0,          i * segH, bdr, segH, c);  /* left   */
       rect(pgW - bdr,  i * segH, bdr, segH, c);  /* right  */
     });
-
-    /* colour bar across top (inside the border) */
-    var barW = (Rx - Lx) / 4;
-    rect(Lx, Ty - 2, barW, 2.2, BLUE);
-    rect(Lx + barW, Ty - 2, barW, 2.2, RED);
-    rect(Lx + barW * 2, Ty - 2, barW, 2.2, YELLOW);
-    rect(Lx + barW * 3, Ty - 2, barW, 2.2, GREEN);
 
     /* 3. Logo */
     if (images && images.logo) {
@@ -1407,18 +1400,18 @@ var InvoiceEngine = (function () {
     text('We hereby certify that the above product has been tested and found conforming to the specified parameters.',
       MID, declY, 10, false, 'center', 180);
 
-    /* 11. Seal + Signature — only when a date is selected */
-    if (cert.date) {
-      var sigY = declY + 16;
-      var sealX = Lx + 10, signX = Rx - 60;
-      if (images && images.seal) image(images.seal, sealX, sigY, 40, 30, 'center', 'center');
-      if (images && images.sign) image(images.sign, signX, sigY, 45, 30, 'center', 'center');
-      var sigLineY = sigY + 32;
+    /* 11. Seal + Signature — always shown */
+    (function () {
+      var sigY = declY + 14;
+      var sealX = Lx + 10, signX = Rx - 62;
+      if (images && images.seal) image(images.seal, sealX, sigY, 42, 32, 'center', 'center');
+      if (images && images.sign) image(images.sign, signX, sigY, 48, 32, 'center', 'center');
+      var sigLineY = sigY + 34;
       line(sealX - 2, sigLineY, sealX + 44, sigLineY, 0.3);
-      line(signX - 2, sigLineY, signX + 47, sigLineY, 0.3);
-      text('Seal', sealX + 20, sigLineY + 6, 10, false, 'center');
-      text('Authorised Signatory', signX + 22, sigLineY + 6, 10, false, 'center');
-    }
+      line(signX - 2, sigLineY, signX + 50, sigLineY, 0.3);
+      text('Seal', sealX + 21, sigLineY + 6, 10, false, 'center');
+      text('Authorised Signatory', signX + 24, sigLineY + 6, 10, false, 'center');
+    }());
 
     /* 12. Bottom border line */
     line(Lx, 285, Rx, 285, 0.5);
