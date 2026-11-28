@@ -1252,7 +1252,8 @@ var InvoiceEngine = (function () {
   ================================================================ */
   function layoutCert(cert, biz, images, measure) {
     var P = [];
-    var Lx = 10, Rx = 200, Ty = 10;
+    /* Match invoice margins exactly */
+    var Lx = 8, Rx = 202, Ty = 10;
     var MID = (Lx + Rx) / 2; // 105mm
 
     function rect(x, y, w, h, fill, rx) { P.push({ t: 'rect', x: x, y: y, w: w, h: h, fill: fill || '#f8f9fa', rx: rx || 0 }); }
@@ -1273,149 +1274,164 @@ var InvoiceEngine = (function () {
       P.push({ t: 'img', data: img.data, x: x, y: y, w: w, h: h });
     }
 
-    /* 1. Watermark (logo, strong opacity, centred behind everything) */
+    var BLUE = '#1a73e8', RED = '#ea4335', YELLOW = '#fbbc04', GREEN = '#34a853';
+
+    /* 1. Watermark — same as invoice (120×120, default opacity 0.15) */
     (function () {
       var wm = (images && images.wm) || (images && images.logo);
       if (!wm || !wm.data || !wm.w || !wm.h) return;
-      var maxW = 175, maxH = 175;
+      var maxW = 120, maxH = 120;
       var k = Math.min(maxW / wm.w, maxH / wm.h), w = wm.w * k, h = wm.h * k;
-      P.unshift({ t: 'wm', data: wm.data, x: MID - w / 2, y: 148.5 - h / 2, w: w, h: h, opacity: 0.30 });
+      P.unshift({ t: 'wm', data: wm.data, x: MID - w / 2, y: 148.5 - h / 2, w: w, h: h });
     }());
 
-    /* 2. Thin border — all 4 Google colours on EACH side */
-    var BLUE = '#1a73e8', RED = '#ea4335', YELLOW = '#fbbc04', GREEN = '#34a853';
-    var bdr = 1.0;
+    /* 2. Page border — all 4 Google colours on each side (thin, certificate-only feature) */
+    var bdr = 0.8;
     var pgW = 210, pgH = 297;
     var gColors = [BLUE, RED, YELLOW, GREEN];
     var segW = pgW / 4, segH = pgH / 4;
     gColors.forEach(function(c, i) {
-      rect(i * segW, 0,          segW, bdr, c);  /* top    */
-      rect(i * segW, pgH - bdr,  segW, bdr, c);  /* bottom */
-      rect(0,          i * segH, bdr, segH, c);  /* left   */
-      rect(pgW - bdr,  i * segH, bdr, segH, c);  /* right  */
+      rect(i * segW, 0,          segW, bdr, c);
+      rect(i * segW, pgH - bdr,  segW, bdr, c);
+      rect(0,          i * segH, bdr, segH, c);
+      rect(pgW - bdr,  i * segH, bdr, segH, c);
     });
 
-    /* 3. Logo */
-    if (images && images.logo) {
-      image(images.logo, Lx - 2, Ty - 2, 50, 48, 'center', 'center');
-    }
+    /* 3. Logo — same position/size as invoice */
+    var logoX = (images && images.agency) === 'lakshmi' ? Lx - 8 : Lx - 2;
+    image(images && images.logo, logoX, Ty - 3, 55, 54, 'center', 'center');
 
-    /* 4. Agency name + address in header */
+    /* 4. Top accent bar — 4-colour, same as invoice (inside content area, Ty - 2) */
+    var barW = (Rx - Lx) / 4;
+    rect(Lx, Ty - 2, barW, 2.2, BLUE); rect(Lx + barW, Ty - 2, barW, 2.2, RED);
+    rect(Lx + barW * 2, Ty - 2, barW, 2.2, YELLOW); rect(Lx + barW * 3, Ty - 2, barW, 2.2, GREEN);
+
+    /* 5. Agency name — same styling as invoice */
     var nm = proper(biz.name) || 'Agency';
-    var nameSize = 44;
-    var nw = measure(nm, nameSize, true);
-    if (nw > 120) nameSize = nameSize * 120 / nw;
-    text(nm, MID + 6, Ty + 15, nameSize, true, 'center');
+    var nameSize = 44, nw = measure(nm, nameSize, true);
+    if (nw > 130) nameSize = nameSize * 130 / nw;
+    var tag = proper(biz.tagline);
+    var hdShift = (images && images.agency) === 'apr' ? 7 : 0;
+    text(nm, MID + 4 + hdShift, tag ? Ty + 16.5 : Ty + 21, nameSize, true, 'center');
+    if (tag) text(tag, MID + 4 + hdShift, Ty + 23, 12.5, false, 'center', 130);
     [biz.addr1, biz.addr2, biz.addr3].forEach(function (a, i) {
-      text(proper(a), MID + 6, Ty + 24 + i * 7.2, 16, false, 'center', 140);
+      if (tag) text(proper(a), MID + hdShift, Ty + 31.5 + i * 7.8, 17.5, false, 'center', 150);
+      else     text(proper(a), MID + hdShift, Ty + 30.5 + i * 8.5, 19,   false, 'center', 150);
     });
+    if (clean(biz.email)) text('Email: ' + biz.email, Lx + 6, Ty + 52, 9, true, 'left', 80);
     var ph = [];
-    if (clean(biz.phone)) ph.push('Ph: ' + clean(biz.phone));
-    if (clean(biz.cell)) ph.push('Cell: ' + clean(biz.cell));
-    if (ph.length) text(ph.join('   '), MID + 6, Ty + 46, 10, true, 'center', 150);
+    if (clean(biz.phone)) ph.push('Phone: ' + clean(biz.phone));
+    if (clean(biz.cell))  ph.push('Cell: '  + clean(biz.cell));
+    if (ph.length) text(ph.join(',   '), Rx - 1.5, Ty + 53, 9, true, 'right', 95);
 
-    /* 5. Divider below header */
-    var headerEnd = Ty + 51;
-    line(Lx, headerEnd, Rx, headerEnd, 0.5);
+    /* 6. Header divider + "TEST CERTIFICATE" section band — matches invoice section bands */
+    var y = Ty + 55.5;
+    rect(Lx, y, Rx - Lx, 8.5, '#e8f0fe');
+    line(Lx, y, Rx, y, 0.35);
+    text('TEST CERTIFICATE', MID, y + 6.1, 15, true, 'center', null, BLUE);
+    y += 8.5;
+    line(Lx, y, Rx, y, 0.3);
 
-    /* 6. Certificate title */
-    var titleY = headerEnd + 10;
-    rect(Lx, titleY - 5, Rx - Lx, 11, '#1a73e8', 1.5);
-    text('TEST CERTIFICATE', MID, titleY + 2.5, 18, true, 'center', 150, '#ffffff');
+    /* 7. Product name + DC/Date/Truck info — matching invoice "details" section style */
+    var infoY = y + 2;
+    var lx = Lx + 4, vx = Lx + 32, leftW = MID - vx - 4;
+    var rx2 = MID + 2, vx2 = MID + 34, rightW = Rx - vx2 - 2;
+    function field2(label, val, lxF, vxF, wF) {
+      text(label, lxF, infoY, 9.5, true);
+      text(': ' + (clean(val) || '—'), vxF, infoY, 9.5, false, 'left', wF);
+      infoY += 4.5;
+    }
+    if (clean(cert.product)) {
+      text(proper(cert.product), MID, infoY + 3, 13, true, 'center', 180, BLUE);
+      infoY += 9;
+    }
+    var col2Start = MID + 2;
+    /* Row 1 */
+    text('DC No',    lx,        infoY, 9.5, true);
+    text(': ' + (clean(cert.dc)    || '—'), vx,         infoY, 9.5, false, 'left', leftW);
+    text('Date',     col2Start, infoY, 9.5, true);
+    text(': ' + (cert.date ? dateLong(cert.date) : '—'), col2Start + 20, infoY, 9.5, false, 'left', rightW);
+    infoY += 5;
+    /* Row 2 */
+    text('Truck No', lx,        infoY, 9.5, true);
+    text(': ' + (clean(cert.truck) || '—'), vx,         infoY, 9.5, false, 'left', leftW);
+    text('GST No',   col2Start, infoY, 9.5, true);
+    text(': ' + (clean(biz.gstin)  || '—'), col2Start + 20, infoY, 9.5, false, 'left', rightW);
+    infoY += 5;
 
-    /* 7. Product name sub-title */
-    var prodY = titleY + 16;
-    text(proper(cert.product), MID, prodY, 15, true, 'center', 180, '#1a73e8');
+    /* Divider before table */
+    line(Lx, infoY + 2, Rx, infoY + 2, 0.3);
 
-    /* 8. DC / Date / Truck info box */
-    var infoY = prodY + 10;
-    rect(Lx, infoY, Rx - Lx, 22, '#f1f3f4', 1);
-    text('DC No:', Lx + 4, infoY + 7, 10.5, true);
-    text(clean(cert.dc) || '—', Lx + 25, infoY + 7, 10.5, false);
-    text('Date:', MID - 10, infoY + 7, 10.5, true);
-    text(cert.date ? dateLong(cert.date) : '—', MID + 7, infoY + 7, 10.5, false);
-    text('Truck No:', Lx + 4, infoY + 15.5, 10.5, true);
-    text(clean(cert.truck) || '—', Lx + 25, infoY + 15.5, 10.5, false);
-    text('GST No:', MID - 10, infoY + 15.5, 10.5, true);
-    text(clean(biz.gstin), MID + 7, infoY + 15.5, 10, false);
+    /* 8. Parameters table — blue header matching invoice goods table */
+    var tblY = infoY + 7;
+    var tblW = Rx - Lx;
+    var tblX = Lx;
+    var col1W = tblW * 0.47, col2W = tblW * 0.265, col3W = tblW - col1W - col2W;
+    var hdrH = 10;
 
-    /* 9. Parameters table — 3D style */
-    var tblY = infoY + 28;
-    var col1W = 90, col2W = 50, col3W = 50;
-    var tblW = col1W + col2W + col3W;
-    var tblX = MID - tblW / 2;
-    var hdrH = 12;
+    /* Blue header rect — matches invoice goods table header */
+    rect(tblX, tblY, tblW, hdrH, BLUE);
 
-    /* ── 3D shadow effect: two shifted rects behind the table ── */
-    rect(tblX + 2, tblY + 2, tblW, hdrH, '#0a4fa8', 0);        /* deep shadow */
-    rect(tblX + 1, tblY + 1, tblW, hdrH, '#4d9af5', 0);        /* mid shadow  */
-
-    /* ── Header: deep blue base ── */
-    rect(tblX, tblY, tblW, hdrH, '#1a73e8', 0);
-    /* ── Highlight strip (lighter) on top 3mm to fake gradient ── */
-    rect(tblX, tblY, tblW, 3.5, '#3c8ef0', 0);
-
-    /* Header column dividers — light blue on dark blue header */
+    /* Header column dividers — light on dark */
     P.push({ t: 'line', x1: tblX + col1W, y1: tblY + 1, x2: tblX + col1W, y2: tblY + hdrH - 1, w: 0.4, color: '#6aaaf8' });
     P.push({ t: 'line', x1: tblX + col1W + col2W, y1: tblY + 1, x2: tblX + col1W + col2W, y2: tblY + hdrH - 1, w: 0.4, color: '#6aaaf8' });
 
-    /* Header text — white, bold */
-    text('Parameter',  tblX + 4,                   tblY + 8.5, 11, true, 'left', col1W - 6,  '#ffffff');
-    text('Required',   tblX + col1W + 4,            tblY + 8.5, 11, true, 'left', col2W - 6,  '#ffffff');
-    text('Result',     tblX + col1W + col2W + 4,    tblY + 8.5, 11, true, 'left', col3W - 6,  '#ffffff');
+    /* Header text */
+    text('Parameter',  tblX + 4,                   tblY + 7.2, 10.5, true, 'left', col1W - 6,  '#ffffff');
+    text('Required',   tblX + col1W + 4,            tblY + 7.2, 10.5, true, 'left', col2W - 6,  '#ffffff');
+    text('Result',     tblX + col1W + col2W + 4,    tblY + 7.2, 10.5, true, 'left', col3W - 6,  '#ffffff');
 
-    /* ── Data rows ── */
+    /* Data rows — alternating #f0f4ff / white, same as invoice */
     var params = cert.params || [];
-    var rowH = 11;
+    var rowH = 10;
     params.forEach(function (row, i) {
       var ry = tblY + hdrH + i * rowH;
-      /* alternating rows: white / very light blue-grey */
-      var fill = i % 2 === 0 ? '#ffffff' : '#eef4fd';
-      rect(tblX, ry, tblW, rowH, fill, 0);
-
-      /* subtle left accent bar on odd rows */
-      if (i % 2 !== 0) rect(tblX, ry, 2, rowH, '#1a73e8', 0);
-
-      text(clean(row.name),      tblX + 5,                   ry + 7.5, 10.5, false, 'left', col1W - 7);
-      text(clean(row.required),  tblX + col1W + 4,           ry + 7.5, 10.5, false, 'left', col2W - 6, '#1a5c30');
-      text(clean(row.result),    tblX + col1W + col2W + 4,   ry + 7.5, 10.5, true,  'left', col3W - 6, '#0a4fa8');
-
-      /* very faint row separator */
+      rect(tblX, ry, tblW, rowH, i % 2 === 0 ? '#f0f4ff' : '#ffffff', 0);
+      text(clean(row.name),     tblX + 4,                   ry + 7, 10, false, 'left', col1W - 6);
+      text(clean(row.required), tblX + col1W + 4,           ry + 7, 10, false, 'left', col2W - 6);
+      text(clean(row.result),   tblX + col1W + col2W + 4,   ry + 7, 10, false, 'left', col3W - 6);
       P.push({ t: 'line', x1: tblX, y1: ry + rowH, x2: tblX + tblW, y2: ry + rowH, w: 0.15, color: '#c8d8f0' });
-      /* col dividers — light blue */
-      P.push({ t: 'line', x1: tblX + col1W,          y1: ry, x2: tblX + col1W,          y2: ry + rowH, w: 0.2, color: '#c0d4f0' });
-      P.push({ t: 'line', x1: tblX + col1W + col2W,  y1: ry, x2: tblX + col1W + col2W,  y2: ry + rowH, w: 0.2, color: '#c0d4f0' });
+      P.push({ t: 'line', x1: tblX + col1W,         y1: ry, x2: tblX + col1W,         y2: ry + rowH, w: 0.2, color: '#c0d4f0' });
+      P.push({ t: 'line', x1: tblX + col1W + col2W, y1: ry, x2: tblX + col1W + col2W, y2: ry + rowH, w: 0.2, color: '#c0d4f0' });
     });
 
-    /* ── Outer border of full table (no internal black lines) ── */
+    /* Table outer frame */
     var tblBotY = tblY + hdrH + params.length * rowH;
-    /* 3D bottom shadow */
-    P.push({ t: 'line', x1: tblX + 2, y1: tblBotY + 1.5, x2: tblX + tblW + 2, y2: tblBotY + 1.5, w: 1.2, color: '#a0b8e0' });
-    P.push({ t: 'line', x1: tblX,     y1: tblBotY,        x2: tblX + tblW,     y2: tblBotY,        w: 0.8, color: '#1a73e8' });
-    P.push({ t: 'line', x1: tblX,     y1: tblY,           x2: tblX,            y2: tblBotY,        w: 0.8, color: '#1a73e8' });
-    P.push({ t: 'line', x1: tblX + tblW, y1: tblY,        x2: tblX + tblW,     y2: tblBotY,        w: 0.8, color: '#1a73e8' });
+    P.push({ t: 'line', x1: tblX,          y1: tblY,    x2: tblX,          y2: tblBotY, w: 0.5, color: '#1a73e8' });
+    P.push({ t: 'line', x1: tblX + tblW,   y1: tblY,    x2: tblX + tblW,   y2: tblBotY, w: 0.5, color: '#1a73e8' });
+    P.push({ t: 'line', x1: tblX,          y1: tblBotY, x2: tblX + tblW,   y2: tblBotY, w: 0.5, color: '#1a73e8' });
 
-    /* 10. Declaration text */
-    var declY = tblBotY + 12;
+    /* 9. Declaration */
+    var declY = tblBotY + 8;
     text('We hereby certify that the above product has been tested and found conforming to the specified parameters.',
-      MID, declY, 10, false, 'center', 180);
+      MID, declY, 9.5, false, 'center', 180);
 
-    /* 11. Seal + Signature — always shown */
+    /* 10. Seal + Signature — matching invoice placement style */
     (function () {
-      var sigY = declY + 14;
-      var sealX = Lx + 10, signX = Rx - 62;
-      if (images && images.seal) image(images.seal, sealX, sigY, 42, 32, 'center', 'center');
-      if (images && images.sign) image(images.sign, signX, sigY, 48, 32, 'center', 'center');
-      var sigLineY = sigY + 34;
-      line(sealX - 2, sigLineY, sealX + 44, sigLineY, 0.3);
-      line(signX - 2, sigLineY, signX + 50, sigLineY, 0.3);
-      text('Seal', sealX + 21, sigLineY + 6, 10, false, 'center');
-      text('Authorised Signatory', signX + 24, sigLineY + 6, 10, false, 'center');
+      var sigY = declY + 10;
+      var sealSz = 28, signW = 38, signH = 22;
+      var sealX = Lx + 8;
+      var signX = Rx - signW - 10;
+      if (images && images.seal) image(images.seal, sealX, sigY, sealSz, sealSz, 'center', 'center');
+      if (images && images.sign) image(images.sign, signX, sigY, signW, signH, 'center', 'center');
+      var sigLineY = sigY + sealSz + 2;
+      line(sealX - 2, sigLineY, sealX + sealSz + 2, sigLineY, 0.3);
+      line(signX - 2, sigLineY, signX + signW + 2, sigLineY, 0.3);
+      text('Seal', sealX + sealSz / 2, sigLineY + 5, 9.5, false, 'center');
+      text('Authorised Signatory', signX + signW / 2, sigLineY + 5, 9.5, false, 'center');
     }());
 
-    /* 12. Bottom border line */
-    line(Lx, 285, Rx, 285, 0.5);
-    text('This is a computer generated test certificate.', MID, 290, 8.5, false, 'center', 180, '#888888');
+    /* 11. Bottom content frame + accent bar — matching invoice */
+    var yBox = 285;
+    line(Lx, yBox, Rx, yBox, 0.4);
+    text('This is a computer generated test certificate.', Rx - 2, yBox + 3.5, 7.5, false, 'right');
+    /* Bottom 4-colour accent bar */
+    rect(Lx, yBox + 7, barW, 2, BLUE); rect(Lx + barW, yBox + 7, barW, 2, RED);
+    rect(Lx + barW * 2, yBox + 7, barW, 2, YELLOW); rect(Lx + barW * 3, yBox + 7, barW, 2, GREEN);
+
+    /* Content-area frame border (same as invoice) */
+    line(Lx, Ty, Rx, Ty, 0.4); line(Lx, yBox + 12, Rx, yBox + 12, 0.4);
+    line(Lx, Ty, Lx, yBox + 12, 0.4); line(Rx, Ty, Rx, yBox + 12, 0.4);
 
     return { prims: P, pageW: 210, pageH: 297 };
   }
