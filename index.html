@@ -468,8 +468,7 @@ label.f .cust-wrap input {
               <thead>
                 <tr>
                   <th style="text-align:left;padding:5px 4px;border-bottom:2px solid #1a73e8;color:#1a73e8">Parameter</th>
-                  <th style="text-align:left;padding:5px 4px;border-bottom:2px solid #1a73e8;color:#1a73e8;width:120px">Required</th>
-                  <th style="text-align:left;padding:5px 4px;border-bottom:2px solid #1a73e8;color:#1a73e8;width:120px">Result</th>
+                  <th style="text-align:left;padding:5px 4px;border-bottom:2px solid #1a73e8;color:#1a73e8;width:150px">Result</th>
                 </tr>
               </thead>
               <tbody id="tc-params-tbody"></tbody>
@@ -3631,8 +3630,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = InvoiceEng
         tr.style.borderBottom = '1px solid #eee';
         tr.innerHTML =
           '<td style="padding:5px 4px;vertical-align:middle;font-size:12px">' + p.name + '</td>' +
-          '<td style="padding:3px 4px"><input type="text" id="tc-req-' + i + '" placeholder="Required" autocomplete="off" ' +
-          'style="width:100%;font-size:12px;border:1px solid #ccc;border-radius:4px;padding:3px 5px"></td>' +
           '<td style="padding:3px 4px"><input type="text" id="tc-res-' + i + '" placeholder="Result" autocomplete="off" ' +
           'style="width:100%;font-size:12px;border:1px solid #ccc;border-radius:4px;padding:3px 5px">' +
           (p.isSSA ? '' : '<span style="font-size:10px;color:#888;display:block;margin-top:1px">enter value only (% added auto)</span>') +
