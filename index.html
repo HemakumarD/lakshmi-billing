@@ -1405,12 +1405,13 @@ var InvoiceEngine = (function () {
     text('We hereby certify that the above product has been tested and found conforming to the specified parameters.',
       MID, declY, 9.5, false, 'center', 180);
 
-    /* 10. Seal + Signature — seal on left, signature overlaps right half of seal (invoice style) */
+    /* 10. Seal + Signature — on right side; seal anchored, signature overlaps right half of seal */
     (function () {
       var sigY = declY + 10;
       var sealSz = 30;
       var signW = Math.min((Rx - Lx) * 0.42, 40), signH = Math.min(sealSz * 0.72, 22);
-      var sealX = Lx + 8;
+      /* anchor seal so combined seal+sign ends at Rx - 8 */
+      var sealX = Rx - 8 - signW - sealSz / 2;
       var signX = sealX + sealSz / 2;   /* signature starts at seal midpoint — overlaps right half */
       if (images && images.seal) image(images.seal, sealX, sigY, sealSz, sealSz, 'center', 'center');
       if (images && images.sign) image(images.sign, signX, sigY + (sealSz - signH) / 2, signW, signH, 'left', 'center');
