@@ -1185,9 +1185,7 @@ var InvoiceEngine = (function () {
         doc.setDrawColor(17, 17, 17);
       } else if (p.t === 'line') {
         doc.setLineWidth(p.w);
-        if (p.color && p.color.charAt(0) === '#') {
-          var lc = hexToRgb(p.color); doc.setDrawColor(lc[0], lc[1], lc[2]);
-        } else { doc.setDrawColor(17, 17, 17); }
+        if (p.color && /^#/.test(p.color)) { var lc = hexToRgb(p.color); doc.setDrawColor(lc[0], lc[1], lc[2]); } else { doc.setDrawColor(17, 17, 17); }
         doc.line(p.x1, p.y1, p.x2, p.y2);
         doc.setDrawColor(17, 17, 17);
       }
@@ -1279,19 +1277,23 @@ var InvoiceEngine = (function () {
     (function () {
       var wm = (images && images.wm) || (images && images.logo);
       if (!wm || !wm.data || !wm.w || !wm.h) return;
-      var maxW = 160, maxH = 160;
+      var maxW = 175, maxH = 175;
       var k = Math.min(maxW / wm.w, maxH / wm.h), w = wm.w * k, h = wm.h * k;
-      P.unshift({ t: 'wm', data: wm.data, x: MID - w / 2, y: 148.5 - h / 2, w: w, h: h, opacity: 0.55 });
+      P.unshift({ t: 'wm', data: wm.data, x: MID - w / 2, y: 148.5 - h / 2, w: w, h: h, opacity: 0.75 });
     }());
 
-    /* 2. Thin border — each side a different Google colour (1.5 mm each) */
+    /* 2. Thin border — all 4 Google colours on EACH side */
     var BLUE = '#1a73e8', RED = '#ea4335', YELLOW = '#fbbc04', GREEN = '#34a853';
-    var bdr = 1.5;
+    var bdr = 1.0;
     var pgW = 210, pgH = 297;
-    rect(0,          0,          pgW,  bdr,  BLUE);    /* top    — Blue   */
-    rect(0,          pgH - bdr,  pgW,  bdr,  GREEN);   /* bottom — Green  */
-    rect(0,          bdr,        bdr,  pgH - bdr * 2, RED);    /* left   — Red    */
-    rect(pgW - bdr,  bdr,        bdr,  pgH - bdr * 2, YELLOW); /* right  — Yellow */
+    var gColors = [BLUE, RED, YELLOW, GREEN];
+    var segW = pgW / 4, segH = pgH / 4;
+    gColors.forEach(function(c, i) {
+      rect(i * segW, 0,          segW, bdr, c);  /* top    */
+      rect(i * segW, pgH - bdr,  segW, bdr, c);  /* bottom */
+      rect(0,          i * segH, bdr, segH, c);  /* left   */
+      rect(pgW - bdr,  i * segH, bdr, segH, c);  /* right  */
+    });
 
     /* colour bar across top (inside the border) */
     var barW = (Rx - Lx) / 4;
@@ -1360,9 +1362,9 @@ var InvoiceEngine = (function () {
     /* ── Highlight strip (lighter) on top 3mm to fake gradient ── */
     rect(tblX, tblY, tblW, 3.5, '#3c8ef0', 0);
 
-    /* Header column dividers — white, subtle */
-    P.push({ t: 'line', x1: tblX + col1W, y1: tblY + 1, x2: tblX + col1W, y2: tblY + hdrH - 1, w: 0.3, color: 'rgba(255,255,255,0.4)' });
-    P.push({ t: 'line', x1: tblX + col1W + col2W, y1: tblY + 1, x2: tblX + col1W + col2W, y2: tblY + hdrH - 1, w: 0.3, color: 'rgba(255,255,255,0.4)' });
+    /* Header column dividers — light blue on dark blue header */
+    P.push({ t: 'line', x1: tblX + col1W, y1: tblY + 1, x2: tblX + col1W, y2: tblY + hdrH - 1, w: 0.4, color: '#6aaaf8' });
+    P.push({ t: 'line', x1: tblX + col1W + col2W, y1: tblY + 1, x2: tblX + col1W + col2W, y2: tblY + hdrH - 1, w: 0.4, color: '#6aaaf8' });
 
     /* Header text — white, bold */
     text('Parameter',  tblX + 4,                   tblY + 8.5, 11, true, 'left', col1W - 6,  '#ffffff');
