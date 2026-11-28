@@ -1148,8 +1148,9 @@ var InvoiceEngine = (function () {
         o.push('<rect x="' + p.x.toFixed(2) + '" y="' + p.y.toFixed(2) + '" width="' + p.w.toFixed(2) + '" height="' + p.h.toFixed(2) +
           '" fill="' + esc(p.fill) + '"' + (p.rx ? ' rx="' + p.rx + '"' : '') + '/>');
       } else if (p.t === 'line') {
+        var stroke = p.color || '#111111';
         o.push('<line x1="' + p.x1.toFixed(2) + '" y1="' + p.y1.toFixed(2) + '" x2="' + p.x2.toFixed(2) + '" y2="' + p.y2.toFixed(2) +
-          '" stroke="#111111" stroke-width="' + p.w + '" stroke-linecap="square"/>');
+          '" stroke="' + esc(stroke) + '" stroke-width="' + p.w + '" stroke-linecap="square"/>');
       } else if (p.t === 'text') {
         var anchor = p.align === 'center' ? 'middle' : p.align === 'right' ? 'end' : 'start';
         o.push('<text x="' + p.x.toFixed(2) + '" y="' + p.y.toFixed(2) + '" font-size="' + (p.size * PT).toFixed(3) + '"' +
@@ -1182,7 +1183,14 @@ var InvoiceEngine = (function () {
         doc.setDrawColor(rgb[0], rgb[1], rgb[2]);
         doc.rect(p.x, p.y, p.w, p.h, 'F');
         doc.setDrawColor(17, 17, 17);
-      } else if (p.t === 'line') { doc.setLineWidth(p.w); doc.line(p.x1, p.y1, p.x2, p.y2); }
+      } else if (p.t === 'line') {
+        doc.setLineWidth(p.w);
+        if (p.color && p.color.charAt(0) === '#') {
+          var lc = hexToRgb(p.color); doc.setDrawColor(lc[0], lc[1], lc[2]);
+        } else { doc.setDrawColor(17, 17, 17); }
+        doc.line(p.x1, p.y1, p.x2, p.y2);
+        doc.setDrawColor(17, 17, 17);
+      }
       else if (p.t === 'text') {
         if (p.color) { var c = hexToRgb(p.color); doc.setTextColor(c[0], c[1], c[2]); } else doc.setTextColor(0, 0, 0);
         doc.setFont(FONT, p.bold ? 'bold' : 'normal');
@@ -1267,27 +1275,23 @@ var InvoiceEngine = (function () {
       P.push({ t: 'img', data: img.data, x: x, y: y, w: w, h: h });
     }
 
-    /* 1. Watermark (logo, clearly visible, centred behind everything) */
+    /* 1. Watermark (logo, strong opacity, centred behind everything) */
     (function () {
       var wm = (images && images.wm) || (images && images.logo);
       if (!wm || !wm.data || !wm.w || !wm.h) return;
-      var maxW = 140, maxH = 140;
+      var maxW = 160, maxH = 160;
       var k = Math.min(maxW / wm.w, maxH / wm.h), w = wm.w * k, h = wm.h * k;
-      P.unshift({ t: 'wm', data: wm.data, x: MID - w / 2, y: 148.5 - h / 2, w: w, h: h, opacity: 0.35 });
+      P.unshift({ t: 'wm', data: wm.data, x: MID - w / 2, y: 148.5 - h / 2, w: w, h: h, opacity: 0.55 });
     }());
 
-    /* 2. Full-page border in Google 4 colours */
+    /* 2. Thin border — each side a different Google colour (1.5 mm each) */
     var BLUE = '#1a73e8', RED = '#ea4335', YELLOW = '#fbbc04', GREEN = '#34a853';
-    var bdr = 3; /* border thickness mm */
+    var bdr = 1.5;
     var pgW = 210, pgH = 297;
-    /* Top — Blue */
-    rect(0, 0, pgW, bdr, BLUE);
-    /* Bottom — Green */
-    rect(0, pgH - bdr, pgW, bdr, GREEN);
-    /* Left — Red */
-    rect(0, bdr, bdr, pgH - bdr * 2, RED);
-    /* Right — Yellow */
-    rect(pgW - bdr, bdr, bdr, pgH - bdr * 2, YELLOW);
+    rect(0,          0,          pgW,  bdr,  BLUE);    /* top    — Blue   */
+    rect(0,          pgH - bdr,  pgW,  bdr,  GREEN);   /* bottom — Green  */
+    rect(0,          bdr,        bdr,  pgH - bdr * 2, RED);    /* left   — Red    */
+    rect(pgW - bdr,  bdr,        bdr,  pgH - bdr * 2, YELLOW); /* right  — Yellow */
 
     /* colour bar across top (inside the border) */
     var barW = (Rx - Lx) / 4;
@@ -1340,42 +1344,61 @@ var InvoiceEngine = (function () {
     text('GST No:', MID - 10, infoY + 15.5, 10.5, true);
     text(clean(biz.gstin), MID + 7, infoY + 15.5, 10, false);
 
-    /* 9. Parameters table */
+    /* 9. Parameters table — 3D style */
     var tblY = infoY + 28;
     var col1W = 90, col2W = 50, col3W = 50;
     var tblW = col1W + col2W + col3W;
     var tblX = MID - tblW / 2;
+    var hdrH = 12;
 
-    /* header row */
-    rect(tblX, tblY, tblW, 10, '#1a73e8', 0);
-    text('Parameter', tblX + 4, tblY + 7, 11, true, 'left', col1W - 6, '#ffffff');
-    text('Required', tblX + col1W + 4, tblY + 7, 11, true, 'left', col2W - 6, '#ffffff');
-    text('Result', tblX + col1W + col2W + 4, tblY + 7, 11, true, 'left', col3W - 6, '#ffffff');
-    line(tblX, tblY, tblX + tblW, tblY, 0.4);
-    line(tblX, tblY + 10, tblX + tblW, tblY + 10, 0.4);
-    line(tblX + col1W, tblY, tblX + col1W, tblY + 10, 0.4);
-    line(tblX + col1W + col2W, tblY, tblX + col1W + col2W, tblY + 10, 0.4);
-    line(tblX + tblW, tblY, tblX + tblW, tblY + 10, 0.4);
+    /* ── 3D shadow effect: two shifted rects behind the table ── */
+    rect(tblX + 2, tblY + 2, tblW, hdrH, '#0a4fa8', 0);        /* deep shadow */
+    rect(tblX + 1, tblY + 1, tblW, hdrH, '#4d9af5', 0);        /* mid shadow  */
 
-    /* data rows */
+    /* ── Header: deep blue base ── */
+    rect(tblX, tblY, tblW, hdrH, '#1a73e8', 0);
+    /* ── Highlight strip (lighter) on top 3mm to fake gradient ── */
+    rect(tblX, tblY, tblW, 3.5, '#3c8ef0', 0);
+
+    /* Header column dividers — white, subtle */
+    P.push({ t: 'line', x1: tblX + col1W, y1: tblY + 1, x2: tblX + col1W, y2: tblY + hdrH - 1, w: 0.3, color: 'rgba(255,255,255,0.4)' });
+    P.push({ t: 'line', x1: tblX + col1W + col2W, y1: tblY + 1, x2: tblX + col1W + col2W, y2: tblY + hdrH - 1, w: 0.3, color: 'rgba(255,255,255,0.4)' });
+
+    /* Header text — white, bold */
+    text('Parameter',  tblX + 4,                   tblY + 8.5, 11, true, 'left', col1W - 6,  '#ffffff');
+    text('Required',   tblX + col1W + 4,            tblY + 8.5, 11, true, 'left', col2W - 6,  '#ffffff');
+    text('Result',     tblX + col1W + col2W + 4,    tblY + 8.5, 11, true, 'left', col3W - 6,  '#ffffff');
+
+    /* ── Data rows ── */
     var params = cert.params || [];
     var rowH = 11;
     params.forEach(function (row, i) {
-      var ry = tblY + 10 + i * rowH;
-      var fill = i % 2 === 0 ? '#ffffff' : '#f8f9fa';
+      var ry = tblY + hdrH + i * rowH;
+      /* alternating rows: white / very light blue-grey */
+      var fill = i % 2 === 0 ? '#ffffff' : '#eef4fd';
       rect(tblX, ry, tblW, rowH, fill, 0);
-      text(clean(row.name), tblX + 4, ry + 7.5, 10.5, false, 'left', col1W - 6);
-      text(clean(row.required), tblX + col1W + 4, ry + 7.5, 10.5, false, 'left', col2W - 6, '#1a7342');
-      text(clean(row.result), tblX + col1W + col2W + 4, ry + 7.5, 10.5, true, 'left', col3W - 6, '#1a73e8');
-      line(tblX, ry + rowH, tblX + tblW, ry + rowH, 0.2);
-      line(tblX + col1W, ry, tblX + col1W, ry + rowH, 0.3);
-      line(tblX + col1W + col2W, ry, tblX + col1W + col2W, ry + rowH, 0.3);
+
+      /* subtle left accent bar on odd rows */
+      if (i % 2 !== 0) rect(tblX, ry, 2, rowH, '#1a73e8', 0);
+
+      text(clean(row.name),      tblX + 5,                   ry + 7.5, 10.5, false, 'left', col1W - 7);
+      text(clean(row.required),  tblX + col1W + 4,           ry + 7.5, 10.5, false, 'left', col2W - 6, '#1a5c30');
+      text(clean(row.result),    tblX + col1W + col2W + 4,   ry + 7.5, 10.5, true,  'left', col3W - 6, '#0a4fa8');
+
+      /* very faint row separator */
+      P.push({ t: 'line', x1: tblX, y1: ry + rowH, x2: tblX + tblW, y2: ry + rowH, w: 0.15, color: '#c8d8f0' });
+      /* col dividers — light blue */
+      P.push({ t: 'line', x1: tblX + col1W,          y1: ry, x2: tblX + col1W,          y2: ry + rowH, w: 0.2, color: '#c0d4f0' });
+      P.push({ t: 'line', x1: tblX + col1W + col2W,  y1: ry, x2: tblX + col1W + col2W,  y2: ry + rowH, w: 0.2, color: '#c0d4f0' });
     });
-    /* table border */
-    var tblBotY = tblY + 10 + params.length * rowH;
-    line(tblX, tblY, tblX, tblBotY, 0.5);
-    line(tblX + tblW, tblY, tblX + tblW, tblBotY, 0.5);
-    line(tblX, tblBotY, tblX + tblW, tblBotY, 0.5);
+
+    /* ── Outer border of full table (no internal black lines) ── */
+    var tblBotY = tblY + hdrH + params.length * rowH;
+    /* 3D bottom shadow */
+    P.push({ t: 'line', x1: tblX + 2, y1: tblBotY + 1.5, x2: tblX + tblW + 2, y2: tblBotY + 1.5, w: 1.2, color: '#a0b8e0' });
+    P.push({ t: 'line', x1: tblX,     y1: tblBotY,        x2: tblX + tblW,     y2: tblBotY,        w: 0.8, color: '#1a73e8' });
+    P.push({ t: 'line', x1: tblX,     y1: tblY,           x2: tblX,            y2: tblBotY,        w: 0.8, color: '#1a73e8' });
+    P.push({ t: 'line', x1: tblX + tblW, y1: tblY,        x2: tblX + tblW,     y2: tblBotY,        w: 0.8, color: '#1a73e8' });
 
     /* 10. Declaration text */
     var declY = tblBotY + 12;
