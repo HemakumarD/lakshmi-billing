@@ -1372,7 +1372,7 @@ var InvoiceEngine = (function () {
     line(Lx, 285, Rx, 285, 0.5);
     text('This is a computer generated test certificate.', MID, 290, 8.5, false, 'center', 180, '#888888');
 
-    return P;
+    return { prims: P, pageW: 210, pageH: 297 };
   }
 
   return {
@@ -3566,54 +3566,24 @@ if (typeof module !== 'undefined' && module.exports) module.exports = InvoiceEng
       };
     }
 
-    function getImagesForTC(ag) {
-      var lg = getDoc('img-logo-' + ag);
-      var se = getDoc('img-seal-' + ag);
-      var si = getDoc('img-sign-' + ag);
-      var defSeal = SCAN_SEALS[ag] ? { data: SCAN_SEALS[ag].seal, w: SCAN_SEALS[ag].seal_w, h: SCAN_SEALS[ag].seal_h } : null;
-      var defSign = SCAN_SEALS[ag] ? { data: SCAN_SEALS[ag].sign, w: SCAN_SEALS[ag].sign_w, h: SCAN_SEALS[ag].sign_h } : null;
-      return {
-        agency: ag,
-        logo: lg && lg.custom ? (lg.data ? lg : null) : (SCAN_LOGOS[ag] || null),
-        seal: (se && se.data) ? se : defSeal,
-        sign: (si && si.data) ? si : defSign
-      };
-    }
-
-    function tcBiz(ag) {
-      var biz = {};
-      var base = AGENCIES[ag] || {};
-      Object.keys(base).forEach(function (k) { biz[k] = base[k]; });
-      /* overlay any user-customised fields */
-      var stored = getDoc('biz-' + ag);
-      if (stored) Object.keys(stored).forEach(function (k) { if (k !== '_id') biz[k] = stored[k]; });
-      return biz;
-    }
-
-    function renderTcSVG(cert, biz, images) {
-      var dummy = { jsPDF: function () {} };
-      /* Use a canvas-based measure approximation for SVG preview */
-      var canvas = document.createElement('canvas');
-      var ctx = canvas.getContext('2d');
-      function measureSVG(s, size, bold) {
-        ctx.font = (bold ? 'bold ' : '') + size + 'px Carlito, Arial, sans-serif';
-        return ctx.measureText(s).width * 0.352778; // px -> mm at 96dpi approx
-      }
-      var L = E.layoutCert(cert, biz, images, measureSVG);
-      return E.toSVG(L);
-    }
+    function getImagesForTC(ag) { return imagesOf(ag); }
+    function tcBiz(ag) { return bizOf(ag); }
 
     function renderTcPreview() {
       var cert = buildCertData();
       var ag = cert.agency;
       var biz = tcBiz(ag);
       var images = getImagesForTC(ag);
-      var svg = renderTcSVG(cert, biz, images);
+      /* Use a jsPDF doc for accurate text measurement (same as invoice preview) */
+      if (!(window.jspdf && window.jspdf.jsPDF)) { toast('PDF maker not loaded. Try refreshing.'); return; }
+      var doc = newDoc('portrait');
+      var L = E.layoutCert(cert, biz, images, E.pdfMeasure(doc));
+      var svg = E.toSVG(L);
       var pane = $('tc-preview-pane');
       pane.style.display = '';
       pane.innerHTML = '';
       var wrapper = document.createElement('div');
-      wrapper.style.cssText = 'max-width:794px;margin:0 auto;box-shadow:0 2px 8px rgba(0,0,0,.18);';
+      wrapper.style.cssText = 'max-width:794px;margin:0 auto;box-shadow:0 2px 8px rgba(0,0,0,.18);background:#fff';
       wrapper.innerHTML = svg;
       pane.appendChild(wrapper);
     }
