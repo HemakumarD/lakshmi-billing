@@ -461,6 +461,21 @@ label.f .cust-wrap input {
             <input id="tc-truck" type="text" placeholder="e.g. TN 23 BQ 3193" autocomplete="off">
           </label>
         </div>
+        <div id="tc-params-inputs" style="display:none">
+          <div class="card" style="margin-top:8px">
+            <h2 style="margin-bottom:10px;font-size:13px;color:#555">Test Parameters</h2>
+            <table id="tc-params-table" style="width:100%;border-collapse:collapse;font-size:12px">
+              <thead>
+                <tr>
+                  <th style="text-align:left;padding:5px 4px;border-bottom:2px solid #1a73e8;color:#1a73e8">Parameter</th>
+                  <th style="text-align:left;padding:5px 4px;border-bottom:2px solid #1a73e8;color:#1a73e8;width:120px">Required</th>
+                  <th style="text-align:left;padding:5px 4px;border-bottom:2px solid #1a73e8;color:#1a73e8;width:120px">Result</th>
+                </tr>
+              </thead>
+              <tbody id="tc-params-tbody"></tbody>
+            </table>
+          </div>
+        </div>
         <div class="btn-row">
           <button class="btn" id="tc-preview-btn">Preview</button>
           <button class="btn" id="tc-pdf-btn">Save / Download PDF</button>
@@ -1147,7 +1162,7 @@ var InvoiceEngine = (function () {
           '" height="' + p.h.toFixed(2) + '" preserveAspectRatio="none"/>');
       } else if (p.t === 'wm') {
         o.push('<image href="' + esc(p.data) + '" x="' + p.x.toFixed(2) + '" y="' + p.y.toFixed(2) + '" width="' + p.w.toFixed(2) +
-          '" height="' + p.h.toFixed(2) + '" preserveAspectRatio="xMidYMid meet" opacity="0.15"/>');
+          '" height="' + p.h.toFixed(2) + '" preserveAspectRatio="xMidYMid meet" opacity="' + (p.opacity || 0.15) + '"/>');
       }
     });
     o.push('</svg>');
@@ -1179,7 +1194,7 @@ var InvoiceEngine = (function () {
       } else if (p.t === 'wm') {
         try {
           doc.saveGraphicsState();
-          doc.setGState(new doc.GState({ opacity: 0.15 }));
+          doc.setGState(new doc.GState({ opacity: p.opacity || 0.15 }));
           /* skip SVG data URIs — PDF can only handle JPEG/PNG */
           if (/^data:image\/svg/i.test(p.data)) { doc.restoreGraphicsState(); return; }
           var fmt = /^data:image\/jpe?g/i.test(p.data) ? 'JPEG' : 'PNG';
@@ -1252,17 +1267,29 @@ var InvoiceEngine = (function () {
       P.push({ t: 'img', data: img.data, x: x, y: y, w: w, h: h });
     }
 
-    /* 1. Watermark (logo, faint, centred behind everything) */
+    /* 1. Watermark (logo, clearly visible, centred behind everything) */
     (function () {
       var wm = (images && images.wm) || (images && images.logo);
       if (!wm || !wm.data || !wm.w || !wm.h) return;
-      var maxW = 130, maxH = 130;
+      var maxW = 140, maxH = 140;
       var k = Math.min(maxW / wm.w, maxH / wm.h), w = wm.w * k, h = wm.h * k;
-      P.unshift({ t: 'wm', data: wm.data, x: MID - w / 2, y: 148.5 - h / 2, w: w, h: h });
+      P.unshift({ t: 'wm', data: wm.data, x: MID - w / 2, y: 148.5 - h / 2, w: w, h: h, opacity: 0.35 });
     }());
 
-    /* 2. Colour bar across top */
+    /* 2. Full-page border in Google 4 colours */
     var BLUE = '#1a73e8', RED = '#ea4335', YELLOW = '#fbbc04', GREEN = '#34a853';
+    var bdr = 3; /* border thickness mm */
+    var pgW = 210, pgH = 297;
+    /* Top — Blue */
+    rect(0, 0, pgW, bdr, BLUE);
+    /* Bottom — Green */
+    rect(0, pgH - bdr, pgW, bdr, GREEN);
+    /* Left — Red */
+    rect(0, bdr, bdr, pgH - bdr * 2, RED);
+    /* Right — Yellow */
+    rect(pgW - bdr, bdr, bdr, pgH - bdr * 2, YELLOW);
+
+    /* colour bar across top (inside the border) */
     var barW = (Rx - Lx) / 4;
     rect(Lx, Ty - 2, barW, 2.2, BLUE);
     rect(Lx + barW, Ty - 2, barW, 2.2, RED);
@@ -3480,30 +3507,31 @@ if (typeof module !== 'undefined' && module.exports) module.exports = InvoiceEng
   ================================================================ */
   (function () {
     /* Product data for each agency — extracted from the Excel test reports */
+    /* isSSA flag: SSA (Blaine) result is a plain number (cm²/gm), no % symbol */
     var TC_PRODUCTS = {
       lakshmi: [
         {
           name: 'Quartz Silica Powder 300 Mesh',
           params: [
-            { name: 'Moisture Content (%)',         required: 'Max. 1.5%',  result: '0.015%' },
-            { name: 'SSA (Blaine) cm²/gm',          required: 'Min. 4000',  result: '4200' },
-            { name: 'Retained on 45 Micron (%)',     required: 'Max. 5%',    result: '0.02%' },
-            { name: 'Purity (SiO2) (%)',             required: 'Min. 98%',   result: '99%' }
+            { name: 'Moisture Content (%)',         isSSA: false },
+            { name: 'SSA (Blaine) cm²/gm',    isSSA: true  },
+            { name: 'Retained on 45 Micron (%)',    isSSA: false },
+            { name: 'Purity (SiO₂) (%)',       isSSA: false }
           ]
         },
         {
           name: 'Fly Ash',
           params: [
-            { name: 'Moisture Content (%)',         required: 'Max. 2.0%',  result: '0.017%' },
-            { name: 'SSA (Blaine) cm²/gm',          required: 'Min. 3000',  result: '3200' },
-            { name: 'Retained on 45 Micron (%)',     required: 'Max. 34%',   result: '0.32%' }
+            { name: 'Moisture Content (%)',         isSSA: false },
+            { name: 'SSA (Blaine) cm²/gm',    isSSA: true  },
+            { name: 'Retained on 45 Micron (%)',    isSSA: false }
           ]
         },
         {
           name: 'Mineral Gypsum Powder 300 Mesh',
           params: [
-            { name: 'Moisture Content (%)',         required: 'Max. 6.5%',  result: '0.06%' },
-            { name: 'Purity (CaSO4·2H2O) (%)',      required: 'Min. 85%',   result: '87%' }
+            { name: 'Moisture Content (%)',         isSSA: false },
+            { name: 'Purity (CaSO₄·2H₂O) (%)', isSSA: false }
           ]
         }
       ],
@@ -3511,34 +3539,57 @@ if (typeof module !== 'undefined' && module.exports) module.exports = InvoiceEng
         {
           name: 'Lime Stone Powder 300 Mesh',
           params: [
-            { name: 'Moisture Content (%)',         required: 'Max. 1.5%',  result: '0.01%' },
-            { name: 'SSA (Blaine) cm²/gm',          required: 'Min. 3000',  result: '3400' },
-            { name: 'Retained on 45 Micron (%)',     required: 'Max. 5%',    result: '0.02%' },
-            { name: 'Purity (CaCO3) (%)',            required: 'Min. 80%',   result: '83%' }
+            { name: 'Moisture Content (%)',         isSSA: false },
+            { name: 'SSA (Blaine) cm²/gm',    isSSA: true  },
+            { name: 'Retained on 45 Micron (%)',    isSSA: false },
+            { name: 'Purity (CaCO₃) (%)',      isSSA: false }
           ]
         },
         {
           name: 'Quartz Silica Powder 300 Mesh',
           params: [
-            { name: 'Moisture Content (%)',         required: 'Max. 1.5%',  result: '0.015%' },
-            { name: 'SSA (Blaine) cm²/gm',          required: 'Min. 4000',  result: '4400' },
-            { name: 'Retained on 45 Micron (%)',     required: 'Max. 5%',    result: '0.02%' },
-            { name: 'Purity (SiO2) (%)',             required: 'Min. 98%',   result: '99%' }
+            { name: 'Moisture Content (%)',         isSSA: false },
+            { name: 'SSA (Blaine) cm²/gm',    isSSA: true  },
+            { name: 'Retained on 45 Micron (%)',    isSSA: false },
+            { name: 'Purity (SiO₂) (%)',       isSSA: false }
           ]
         },
         {
           name: 'Micro Silica Powder 400 Mesh',
           params: [
-            { name: 'Moisture Content (%)',         required: 'Max. 1.5%',  result: '0.01%' },
-            { name: 'SSA (Blaine) cm²/gm',          required: 'Min. 10000', result: '10300' },
-            { name: 'Retained on 45 Micron (%)',     required: 'Max. 1%',    result: '0.002%' },
-            { name: 'Purity (SiO2) (%)',             required: 'Min. 98%',   result: '99%' }
+            { name: 'Moisture Content (%)',         isSSA: false },
+            { name: 'SSA (Blaine) cm²/gm',    isSSA: true  },
+            { name: 'Retained on 45 Micron (%)',    isSSA: false },
+            { name: 'Purity (SiO₂) (%)',       isSSA: false }
           ]
         }
       ]
     };
 
     function tcAgency() { return $('tc-agency').value; }
+
+    function renderParamInputs() {
+      var ag = tcAgency();
+      var pidx = parseInt($('tc-product').value, 10);
+      var prod = (TC_PRODUCTS[ag] || [])[pidx] || {};
+      var params = prod.params || [];
+      var tbody = $('tc-params-tbody');
+      tbody.innerHTML = '';
+      params.forEach(function (p, i) {
+        var tr = document.createElement('tr');
+        tr.style.borderBottom = '1px solid #eee';
+        tr.innerHTML =
+          '<td style="padding:5px 4px;vertical-align:middle;font-size:12px">' + p.name + '</td>' +
+          '<td style="padding:3px 4px"><input type="text" id="tc-req-' + i + '" placeholder="Required" autocomplete="off" ' +
+          'style="width:100%;font-size:12px;border:1px solid #ccc;border-radius:4px;padding:3px 5px"></td>' +
+          '<td style="padding:3px 4px"><input type="text" id="tc-res-' + i + '" placeholder="Result" autocomplete="off" ' +
+          'style="width:100%;font-size:12px;border:1px solid #ccc;border-radius:4px;padding:3px 5px">' +
+          (p.isSSA ? '' : '<span style="font-size:10px;color:#888;display:block;margin-top:1px">enter value only (% added auto)</span>') +
+          '</td>';
+        tbody.appendChild(tr);
+      });
+      $('tc-params-inputs').style.display = '';
+    }
 
     function populateTcProducts() {
       var ag = tcAgency();
@@ -3550,16 +3601,26 @@ if (typeof module !== 'undefined' && module.exports) module.exports = InvoiceEng
         opt.textContent = p.name;
         sel.appendChild(opt);
       });
+      renderParamInputs();
     }
 
     function buildCertData() {
       var ag = tcAgency();
       var pidx = parseInt($('tc-product').value, 10);
       var prod = (TC_PRODUCTS[ag] || [])[pidx] || {};
+      var params = (prod.params || []).map(function (p, i) {
+        var reqVal = ($('tc-req-' + i) ? $('tc-req-' + i).value.trim() : '');
+        var resVal = ($('tc-res-' + i) ? $('tc-res-' + i).value.trim() : '');
+        /* Auto-append % for non-SSA params if user typed a bare number */
+        if (!p.isSSA && resVal && !/[%a-zA-Z]/.test(resVal)) {
+          resVal = resVal + '%';
+        }
+        return { name: p.name, required: reqVal, result: resVal, isSSA: !!p.isSSA };
+      });
       return {
         agency: ag,
         product: prod.name || '',
-        params: prod.params || [],
+        params: params,
         dc: $('tc-dc').value.trim(),
         date: $('tc-date').value,
         truck: $('tc-truck').value.trim()
@@ -3614,6 +3675,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = InvoiceEng
     populateTcProducts();
 
     $('tc-agency').addEventListener('change', populateTcProducts);
+    $('tc-product').addEventListener('change', renderParamInputs);
     $('tc-preview-btn').addEventListener('click', renderTcPreview);
     $('tc-pdf-btn').addEventListener('click', downloadTcPdf);
     $('tc-date').addEventListener('change', function () {
