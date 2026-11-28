@@ -1361,37 +1361,53 @@ var InvoiceEngine = (function () {
     /* Divider before table */
     line(Lx, infoY + 2, Rx, infoY + 2, 0.3);
 
-    /* 8. Parameters table — blue header matching invoice goods table */
+    /* 8. Parameters table — 3 columns: Raw Material (merged) | Parameter | Result */
     var tblY = infoY + 7;
     var tblW = Rx - Lx;
     var tblX = Lx;
-    var col1W = tblW * 0.47, col2W = tblW * 0.265, col3W = tblW - col1W - col2W;
+    /* Column widths: Raw Material ~22%, Parameter ~48%, Result ~30% */
+    var rmW  = tblW * 0.22;           /* Raw Material — merged, centred */
+    var prW  = tblW * 0.48;           /* Parameter — left-aligned */
+    var rsW  = tblW - rmW - prW;      /* Result — left-aligned */
     var hdrH = 10;
 
-    /* Blue header rect — matches invoice goods table header */
+    /* Blue header rect */
     rect(tblX, tblY, tblW, hdrH, BLUE);
 
     /* Header column dividers — light on dark */
-    P.push({ t: 'line', x1: tblX + col1W, y1: tblY + 1, x2: tblX + col1W, y2: tblY + hdrH - 1, w: 0.4, color: '#6aaaf8' });
-    P.push({ t: 'line', x1: tblX + col1W + col2W, y1: tblY + 1, x2: tblX + col1W + col2W, y2: tblY + hdrH - 1, w: 0.4, color: '#6aaaf8' });
+    P.push({ t: 'line', x1: tblX + rmW,       y1: tblY + 1, x2: tblX + rmW,       y2: tblY + hdrH - 1, w: 0.4, color: '#6aaaf8' });
+    P.push({ t: 'line', x1: tblX + rmW + prW,  y1: tblY + 1, x2: tblX + rmW + prW,  y2: tblY + hdrH - 1, w: 0.4, color: '#6aaaf8' });
 
-    /* Header text */
-    text('Parameter',  tblX + 4,                   tblY + 7.2, 10.5, true, 'left', col1W - 6,  '#ffffff');
-    text('Required',   tblX + col1W + 4,            tblY + 7.2, 10.5, true, 'left', col2W - 6,  '#ffffff');
-    text('Result',     tblX + col1W + col2W + 4,    tblY + 7.2, 10.5, true, 'left', col3W - 6,  '#ffffff');
+    /* Header text — all centred in white */
+    text('Raw Material', tblX + rmW / 2,              tblY + 7.2, 10.5, true, 'center', rmW - 2,       '#ffffff');
+    text('Parameter',    tblX + rmW + prW / 2,         tblY + 7.2, 10.5, true, 'center', prW - 4,       '#ffffff');
+    text('Result',       tblX + rmW + prW + rsW / 2,   tblY + 7.2, 10.5, true, 'center', rsW - 2,       '#ffffff');
 
-    /* Data rows — transparent background, row separator + col divider lines only */
+    /* Data rows */
     var params = cert.params || [];
     var rowH = 10;
+    var totalDataH = params.length * rowH;
+
+    /* Raw Material merged cell — single vertical divider line spanning all rows */
+    var dataTopY = tblY + hdrH;
+    var dataBotY = dataTopY + totalDataH;
+    /* Merged cell vertical right border */
+    P.push({ t: 'line', x1: tblX + rmW, y1: dataTopY, x2: tblX + rmW, y2: dataBotY, w: 0.4, color: '#1a73e8' });
+    /* Merged cell text — centred horizontally and vertically in the merged area */
+    var rmLabel = proper(cert.product) || '';
+    if (rmLabel && totalDataH > 0) {
+      text(rmLabel, tblX + rmW / 2, dataTopY + totalDataH / 2 + 3.5, 10, true, 'center', rmW - 3);
+    }
+
     params.forEach(function (row, i) {
-      var ry = tblY + hdrH + i * rowH;
-      /* no fill rect — transparent rows so watermark shows through */
-      text(clean(row.name),     tblX + 4,                   ry + 7, 10, false, 'left', col1W - 6);
-      text(clean(row.required), tblX + col1W + 4,           ry + 7, 10, false, 'left', col2W - 6);
-      text(clean(row.result),   tblX + col1W + col2W + 4,   ry + 7, 10, false, 'left', col3W - 6);
+      var ry = dataTopY + i * rowH;
+      /* Parameter and Result cells — left-aligned */
+      text(clean(row.name),   tblX + rmW + 3,              ry + 7, 10, false, 'left', prW - 5);
+      text(clean(row.result), tblX + rmW + prW + 3,        ry + 7, 10, false, 'left', rsW - 4);
+      /* Row separator */
       P.push({ t: 'line', x1: tblX, y1: ry + rowH, x2: tblX + tblW, y2: ry + rowH, w: 0.15, color: '#c8d8f0' });
-      P.push({ t: 'line', x1: tblX + col1W,         y1: ry, x2: tblX + col1W,         y2: ry + rowH, w: 0.2, color: '#c0d4f0' });
-      P.push({ t: 'line', x1: tblX + col1W + col2W, y1: ry, x2: tblX + col1W + col2W, y2: ry + rowH, w: 0.2, color: '#c0d4f0' });
+      /* Parameter / Result divider */
+      P.push({ t: 'line', x1: tblX + rmW + prW, y1: ry, x2: tblX + rmW + prW, y2: ry + rowH, w: 0.2, color: '#c0d4f0' });
     });
 
     /* Table outer frame */
