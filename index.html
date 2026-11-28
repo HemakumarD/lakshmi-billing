@@ -219,6 +219,7 @@ label.f .cust-wrap input {
       <button class="tab" role="tab" id="tab-saved" data-view="saved" aria-selected="false">Saved invoices <span class="n" id="savedCount"></span></button>
       <button class="tab" role="tab" id="tab-cn" data-view="cn" aria-selected="false">Credit Notes <span class="n" id="cnCount"></span></button>
       <button class="tab" role="tab" id="tab-saved-cn" data-view="saved-cn" aria-selected="false">Saved CNs <span class="n" id="savedCnCount"></span></button>
+      <button class="tab" role="tab" id="tab-tc" data-view="tc" aria-selected="false">Test Cert</button>
       <button class="tab" role="tab" id="tab-biz" data-view="biz" aria-selected="false">Settings</button>
     </nav>
   </div>
@@ -430,6 +431,43 @@ label.f .cust-wrap input {
       <button type="button" class="btn export-btn" id="btnCnExportXlsx">⬇ Export to Excel</button>
     </div>
     <div class="saved-list" id="cnList"></div>
+  </section>
+
+  <!-- ============ Test Certificate ============ -->
+  <section id="view-tc" hidden>
+    <div class="head-row">
+      <h1>Test Certificate</h1>
+      <span class="pill" id="tcState">Ready</span>
+    </div>
+    <div class="desk">
+      <div class="stack" style="max-width:520px">
+        <div class="card">
+          <label class="f">Agency
+            <select id="tc-agency">
+              <option value="lakshmi">Lakshmi Agency</option>
+              <option value="garuda">Garuda Agency</option>
+            </select>
+          </label>
+          <label class="f">Product
+            <select id="tc-product"></select>
+          </label>
+          <label class="f">DC Number
+            <input id="tc-dc" type="text" placeholder="e.g. DC/LAK/2026/001" autocomplete="off">
+          </label>
+          <label class="f">Date
+            <input id="tc-date" type="date">
+          </label>
+          <label class="f">Truck Number
+            <input id="tc-truck" type="text" placeholder="e.g. TN 23 BQ 3193" autocomplete="off">
+          </label>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="tc-preview-btn">Preview</button>
+          <button class="btn" id="tc-pdf-btn">Save / Download PDF</button>
+        </div>
+      </div>
+      <div class="preview-pane" id="tc-preview-pane" style="display:none;margin-top:12px"></div>
+    </div>
   </section>
 
   <!-- ============ Settings ============ -->
@@ -1184,9 +1222,162 @@ var InvoiceEngine = (function () {
     };
   }
 
+  /* ================================================================
+     TEST CERTIFICATE LAYOUT
+     Renders an A4 portrait test certificate for minerals/powders.
+     cert = { agency, product, dc, date, truck, params[] }
+     biz   = agency config object
+     images= { logo, seal, sign, wm }
+  ================================================================ */
+  function layoutCert(cert, biz, images, measure) {
+    var P = [];
+    var Lx = 10, Rx = 200, Ty = 10;
+    var MID = (Lx + Rx) / 2; // 105mm
+
+    function rect(x, y, w, h, fill, rx) { P.push({ t: 'rect', x: x, y: y, w: w, h: h, fill: fill || '#f8f9fa', rx: rx || 0 }); }
+    function line(x1, y1, x2, y2, lw) { P.push({ t: 'line', x1: x1, y1: y1, x2: x2, y2: y2, w: lw || 0.3 }); }
+    function text(s, x, y, size, bold, align, maxW, color) {
+      s = clean(s);
+      if (!s) return 0;
+      var w = measure(s, size, bold);
+      if (maxW && w > maxW) { size = Math.max(size * maxW / w, size * 0.55); w = measure(s, size, bold); }
+      P.push({ t: 'text', s: s, x: x, y: y, size: size, bold: !!bold, align: align || 'left', w: w, color: color || null });
+      return w;
+    }
+    function image(img, bx, by, bw, bh, ha, va) {
+      if (!img || !img.data || !img.w || !img.h) return;
+      var k = Math.min(bw / img.w, bh / img.h), w = img.w * k, h = img.h * k;
+      var x = ha === 'left' ? bx : ha === 'right' ? bx + bw - w : bx + (bw - w) / 2;
+      var y = va === 'top' ? by : va === 'bottom' ? by + bh - h : by + (bh - h) / 2;
+      P.push({ t: 'img', data: img.data, x: x, y: y, w: w, h: h });
+    }
+
+    /* 1. Watermark (logo, faint, centred behind everything) */
+    (function () {
+      var wm = (images && images.wm) || (images && images.logo);
+      if (!wm || !wm.data || !wm.w || !wm.h) return;
+      var maxW = 130, maxH = 130;
+      var k = Math.min(maxW / wm.w, maxH / wm.h), w = wm.w * k, h = wm.h * k;
+      P.unshift({ t: 'wm', data: wm.data, x: MID - w / 2, y: 148.5 - h / 2, w: w, h: h });
+    }());
+
+    /* 2. Colour bar across top */
+    var BLUE = '#1a73e8', RED = '#ea4335', YELLOW = '#fbbc04', GREEN = '#34a853';
+    var barW = (Rx - Lx) / 4;
+    rect(Lx, Ty - 2, barW, 2.2, BLUE);
+    rect(Lx + barW, Ty - 2, barW, 2.2, RED);
+    rect(Lx + barW * 2, Ty - 2, barW, 2.2, YELLOW);
+    rect(Lx + barW * 3, Ty - 2, barW, 2.2, GREEN);
+
+    /* 3. Logo */
+    if (images && images.logo) {
+      image(images.logo, Lx - 2, Ty - 2, 50, 48, 'center', 'center');
+    }
+
+    /* 4. Agency name + address in header */
+    var nm = proper(biz.name) || 'Agency';
+    var nameSize = 44;
+    var nw = measure(nm, nameSize, true);
+    if (nw > 120) nameSize = nameSize * 120 / nw;
+    text(nm, MID + 6, Ty + 15, nameSize, true, 'center');
+    [biz.addr1, biz.addr2, biz.addr3].forEach(function (a, i) {
+      text(proper(a), MID + 6, Ty + 24 + i * 7.2, 16, false, 'center', 140);
+    });
+    var ph = [];
+    if (clean(biz.phone)) ph.push('Ph: ' + clean(biz.phone));
+    if (clean(biz.cell)) ph.push('Cell: ' + clean(biz.cell));
+    if (ph.length) text(ph.join('   '), MID + 6, Ty + 46, 10, true, 'center', 150);
+
+    /* 5. Divider below header */
+    var headerEnd = Ty + 51;
+    line(Lx, headerEnd, Rx, headerEnd, 0.5);
+
+    /* 6. Certificate title */
+    var titleY = headerEnd + 10;
+    rect(Lx, titleY - 5, Rx - Lx, 11, '#1a73e8', 1.5);
+    text('TEST CERTIFICATE', MID, titleY + 2.5, 18, true, 'center', 150, '#ffffff');
+
+    /* 7. Product name sub-title */
+    var prodY = titleY + 16;
+    text(proper(cert.product), MID, prodY, 15, true, 'center', 180, '#1a73e8');
+
+    /* 8. DC / Date / Truck info box */
+    var infoY = prodY + 10;
+    rect(Lx, infoY, Rx - Lx, 22, '#f1f3f4', 1);
+    text('DC No:', Lx + 4, infoY + 7, 10.5, true);
+    text(clean(cert.dc) || '—', Lx + 25, infoY + 7, 10.5, false);
+    text('Date:', MID - 10, infoY + 7, 10.5, true);
+    text(cert.date ? dateLong(cert.date) : '—', MID + 7, infoY + 7, 10.5, false);
+    text('Truck No:', Lx + 4, infoY + 15.5, 10.5, true);
+    text(clean(cert.truck) || '—', Lx + 25, infoY + 15.5, 10.5, false);
+    text('GST No:', MID - 10, infoY + 15.5, 10.5, true);
+    text(clean(biz.gstin), MID + 7, infoY + 15.5, 10, false);
+
+    /* 9. Parameters table */
+    var tblY = infoY + 28;
+    var col1W = 90, col2W = 50, col3W = 50;
+    var tblW = col1W + col2W + col3W;
+    var tblX = MID - tblW / 2;
+
+    /* header row */
+    rect(tblX, tblY, tblW, 10, '#1a73e8', 0);
+    text('Parameter', tblX + 4, tblY + 7, 11, true, 'left', col1W - 6, '#ffffff');
+    text('Required', tblX + col1W + 4, tblY + 7, 11, true, 'left', col2W - 6, '#ffffff');
+    text('Result', tblX + col1W + col2W + 4, tblY + 7, 11, true, 'left', col3W - 6, '#ffffff');
+    line(tblX, tblY, tblX + tblW, tblY, 0.4);
+    line(tblX, tblY + 10, tblX + tblW, tblY + 10, 0.4);
+    line(tblX + col1W, tblY, tblX + col1W, tblY + 10, 0.4);
+    line(tblX + col1W + col2W, tblY, tblX + col1W + col2W, tblY + 10, 0.4);
+    line(tblX + tblW, tblY, tblX + tblW, tblY + 10, 0.4);
+
+    /* data rows */
+    var params = cert.params || [];
+    var rowH = 11;
+    params.forEach(function (row, i) {
+      var ry = tblY + 10 + i * rowH;
+      var fill = i % 2 === 0 ? '#ffffff' : '#f8f9fa';
+      rect(tblX, ry, tblW, rowH, fill, 0);
+      text(clean(row.name), tblX + 4, ry + 7.5, 10.5, false, 'left', col1W - 6);
+      text(clean(row.required), tblX + col1W + 4, ry + 7.5, 10.5, false, 'left', col2W - 6, '#1a7342');
+      text(clean(row.result), tblX + col1W + col2W + 4, ry + 7.5, 10.5, true, 'left', col3W - 6, '#1a73e8');
+      line(tblX, ry + rowH, tblX + tblW, ry + rowH, 0.2);
+      line(tblX + col1W, ry, tblX + col1W, ry + rowH, 0.3);
+      line(tblX + col1W + col2W, ry, tblX + col1W + col2W, ry + rowH, 0.3);
+    });
+    /* table border */
+    var tblBotY = tblY + 10 + params.length * rowH;
+    line(tblX, tblY, tblX, tblBotY, 0.5);
+    line(tblX + tblW, tblY, tblX + tblW, tblBotY, 0.5);
+    line(tblX, tblBotY, tblX + tblW, tblBotY, 0.5);
+
+    /* 10. Declaration text */
+    var declY = tblBotY + 12;
+    text('We hereby certify that the above product has been tested and found conforming to the specified parameters.',
+      MID, declY, 10, false, 'center', 180);
+
+    /* 11. Seal + Signature — only when a date is selected */
+    if (cert.date) {
+      var sigY = declY + 16;
+      var sealX = Lx + 10, signX = Rx - 60;
+      if (images && images.seal) image(images.seal, sealX, sigY, 40, 30, 'center', 'center');
+      if (images && images.sign) image(images.sign, signX, sigY, 45, 30, 'center', 'center');
+      var sigLineY = sigY + 32;
+      line(sealX - 2, sigLineY, sealX + 44, sigLineY, 0.3);
+      line(signX - 2, sigLineY, signX + 47, sigLineY, 0.3);
+      text('Seal', sealX + 20, sigLineY + 6, 10, false, 'center');
+      text('Authorised Signatory', signX + 22, sigLineY + 6, 10, false, 'center');
+    }
+
+    /* 12. Bottom border line */
+    line(Lx, 285, Rx, 285, 0.5);
+    text('This is a computer generated test certificate.', MID, 290, 8.5, false, 'center', 180, '#888888');
+
+    return P;
+  }
+
   return {
     num: num, r2: r2, f2: f2, clean: clean, proper: proper, stateCode: stateCode, dateLong: dateLong, dateSlash: dateSlash,
-    compute: compute, amountWords: amountWords, layout: layout, toSVG: toSVG, toPDF: toPDF, pdfMeasure: pdfMeasure, registerFonts: registerFonts
+    compute: compute, amountWords: amountWords, layout: layout, layoutCert: layoutCert, toSVG: toSVG, toPDF: toPDF, pdfMeasure: pdfMeasure, registerFonts: registerFonts
   };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = InvoiceEngine;
@@ -2299,7 +2490,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = InvoiceEng
 
   /* ---------- views, toast, wiring ---------- */
   function showView(name) {
-    ['bill', 'saved', 'cn', 'saved-cn', 'biz'].forEach(function (vw) {
+    ['bill', 'saved', 'cn', 'saved-cn', 'tc', 'biz'].forEach(function (vw) {
       $('view-' + vw).hidden = vw !== name;
       var tab = $('tab-' + vw);
       if (tab) tab.setAttribute('aria-selected', vw === name ? 'true' : 'false');
@@ -3283,6 +3474,184 @@ if (typeof module !== 'undefined' && module.exports) module.exports = InvoiceEng
 
   // initSync() disabled — invoices saved to localStorage + Google Drive when signed in
   // initSync();
+
+  /* ================================================================
+     TEST CERTIFICATE MODULE
+  ================================================================ */
+  (function () {
+    /* Product data for each agency — extracted from the Excel test reports */
+    var TC_PRODUCTS = {
+      lakshmi: [
+        {
+          name: 'Quartz Silica Powder 300 Mesh',
+          params: [
+            { name: 'Moisture Content (%)',         required: 'Max. 1.5%',  result: '0.015%' },
+            { name: 'SSA (Blaine) cm²/gm',          required: 'Min. 4000',  result: '4200' },
+            { name: 'Retained on 45 Micron (%)',     required: 'Max. 5%',    result: '0.02%' },
+            { name: 'Purity (SiO2) (%)',             required: 'Min. 98%',   result: '99%' }
+          ]
+        },
+        {
+          name: 'Fly Ash',
+          params: [
+            { name: 'Moisture Content (%)',         required: 'Max. 2.0%',  result: '0.017%' },
+            { name: 'SSA (Blaine) cm²/gm',          required: 'Min. 3000',  result: '3200' },
+            { name: 'Retained on 45 Micron (%)',     required: 'Max. 34%',   result: '0.32%' }
+          ]
+        },
+        {
+          name: 'Mineral Gypsum Powder 300 Mesh',
+          params: [
+            { name: 'Moisture Content (%)',         required: 'Max. 6.5%',  result: '0.06%' },
+            { name: 'Purity (CaSO4·2H2O) (%)',      required: 'Min. 85%',   result: '87%' }
+          ]
+        }
+      ],
+      garuda: [
+        {
+          name: 'Lime Stone Powder 300 Mesh',
+          params: [
+            { name: 'Moisture Content (%)',         required: 'Max. 1.5%',  result: '0.01%' },
+            { name: 'SSA (Blaine) cm²/gm',          required: 'Min. 3000',  result: '3400' },
+            { name: 'Retained on 45 Micron (%)',     required: 'Max. 5%',    result: '0.02%' },
+            { name: 'Purity (CaCO3) (%)',            required: 'Min. 80%',   result: '83%' }
+          ]
+        },
+        {
+          name: 'Quartz Silica Powder 300 Mesh',
+          params: [
+            { name: 'Moisture Content (%)',         required: 'Max. 1.5%',  result: '0.015%' },
+            { name: 'SSA (Blaine) cm²/gm',          required: 'Min. 4000',  result: '4400' },
+            { name: 'Retained on 45 Micron (%)',     required: 'Max. 5%',    result: '0.02%' },
+            { name: 'Purity (SiO2) (%)',             required: 'Min. 98%',   result: '99%' }
+          ]
+        },
+        {
+          name: 'Micro Silica Powder 400 Mesh',
+          params: [
+            { name: 'Moisture Content (%)',         required: 'Max. 1.5%',  result: '0.01%' },
+            { name: 'SSA (Blaine) cm²/gm',          required: 'Min. 10000', result: '10300' },
+            { name: 'Retained on 45 Micron (%)',     required: 'Max. 1%',    result: '0.002%' },
+            { name: 'Purity (SiO2) (%)',             required: 'Min. 98%',   result: '99%' }
+          ]
+        }
+      ]
+    };
+
+    function tcAgency() { return $('tc-agency').value; }
+
+    function populateTcProducts() {
+      var ag = tcAgency();
+      var sel = $('tc-product');
+      sel.innerHTML = '';
+      (TC_PRODUCTS[ag] || []).forEach(function (p, i) {
+        var opt = document.createElement('option');
+        opt.value = i;
+        opt.textContent = p.name;
+        sel.appendChild(opt);
+      });
+    }
+
+    function buildCertData() {
+      var ag = tcAgency();
+      var pidx = parseInt($('tc-product').value, 10);
+      var prod = (TC_PRODUCTS[ag] || [])[pidx] || {};
+      return {
+        agency: ag,
+        product: prod.name || '',
+        params: prod.params || [],
+        dc: $('tc-dc').value.trim(),
+        date: $('tc-date').value,
+        truck: $('tc-truck').value.trim()
+      };
+    }
+
+    function getImagesForTC(ag) {
+      var lg = getDoc('img-logo-' + ag);
+      var se = getDoc('img-seal-' + ag);
+      var si = getDoc('img-sign-' + ag);
+      var defSeal = SCAN_SEALS[ag] ? { data: SCAN_SEALS[ag].seal, w: SCAN_SEALS[ag].seal_w, h: SCAN_SEALS[ag].seal_h } : null;
+      var defSign = SCAN_SEALS[ag] ? { data: SCAN_SEALS[ag].sign, w: SCAN_SEALS[ag].sign_w, h: SCAN_SEALS[ag].sign_h } : null;
+      return {
+        agency: ag,
+        logo: lg && lg.custom ? (lg.data ? lg : null) : (SCAN_LOGOS[ag] || null),
+        seal: (se && se.data) ? se : defSeal,
+        sign: (si && si.data) ? si : defSign
+      };
+    }
+
+    function tcBiz(ag) {
+      var biz = {};
+      var base = AGENCIES[ag] || {};
+      Object.keys(base).forEach(function (k) { biz[k] = base[k]; });
+      /* overlay any user-customised fields */
+      var stored = getDoc('biz-' + ag);
+      if (stored) Object.keys(stored).forEach(function (k) { if (k !== '_id') biz[k] = stored[k]; });
+      return biz;
+    }
+
+    function renderTcSVG(cert, biz, images) {
+      var dummy = { jsPDF: function () {} };
+      /* Use a canvas-based measure approximation for SVG preview */
+      var canvas = document.createElement('canvas');
+      var ctx = canvas.getContext('2d');
+      function measureSVG(s, size, bold) {
+        ctx.font = (bold ? 'bold ' : '') + size + 'px Carlito, Arial, sans-serif';
+        return ctx.measureText(s).width * 0.352778; // px -> mm at 96dpi approx
+      }
+      var L = E.layoutCert(cert, biz, images, measureSVG);
+      return E.toSVG(L);
+    }
+
+    function renderTcPreview() {
+      var cert = buildCertData();
+      var ag = cert.agency;
+      var biz = tcBiz(ag);
+      var images = getImagesForTC(ag);
+      var svg = renderTcSVG(cert, biz, images);
+      var pane = $('tc-preview-pane');
+      pane.style.display = '';
+      pane.innerHTML = '';
+      var wrapper = document.createElement('div');
+      wrapper.style.cssText = 'max-width:794px;margin:0 auto;box-shadow:0 2px 8px rgba(0,0,0,.18);';
+      wrapper.innerHTML = svg;
+      pane.appendChild(wrapper);
+    }
+
+    function downloadTcPdf() {
+      if (!(window.jspdf && window.jspdf.jsPDF)) { toast('PDF maker not loaded. Try refreshing.'); return; }
+      var cert = buildCertData();
+      var ag = cert.agency;
+      var biz = tcBiz(ag);
+      var images = getImagesForTC(ag);
+      var doc = newDoc('portrait');
+      var L = E.layoutCert(cert, biz, images, E.pdfMeasure(doc));
+      E.toPDF(doc, L);
+      var date = cert.date || new Date().toISOString().slice(0, 10);
+      var fname = 'TestCert_' + (ag === 'lakshmi' ? 'LAK' : 'GAR') + '_' + date.replace(/-/g, '') + '.pdf';
+      var blob = doc.output('blob');
+      if (navigator.share && navigator.canShare) {
+        var file = new File([blob], fname, { type: 'application/pdf' });
+        if (navigator.canShare({ files: [file] })) {
+          navigator.share({ files: [file] }).catch(function () { doc.save(fname); });
+          return;
+        }
+      }
+      doc.save(fname);
+    }
+
+    /* Init */
+    populateTcProducts();
+
+    $('tc-agency').addEventListener('change', populateTcProducts);
+    $('tc-preview-btn').addEventListener('click', renderTcPreview);
+    $('tc-pdf-btn').addEventListener('click', downloadTcPdf);
+    $('tc-date').addEventListener('change', function () {
+      /* auto re-render preview if pane is already visible */
+      if ($('tc-preview-pane').style.display !== 'none') renderTcPreview();
+    });
+  }());
+
 })();
 
 </script>
