@@ -2437,16 +2437,23 @@
       });
 
       var csv = rows.join('\r\n');
-      var blob = new Blob([csv], { type: 'text/csv' });
-      var url = URL.createObjectURL(blob);
-      var a = document.createElement('a');
-      a.href = url;
       var label = filter ? filter.charAt(0).toUpperCase() + filter.slice(1) + '-' : '';
-      a.download = 'TC-' + label + new Date().toISOString().slice(0,10) + '.csv';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      var filename = 'TC-' + label + new Date().toISOString().slice(0,10) + '.csv';
+      try {
+        /* Try Blob download first (desktop Chrome) */
+        var blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+      } catch(e) {
+        /* Fallback: open data URI in new tab (mobile) */
+        window.open('data:text/csv;charset=utf-8,' + encodeURIComponent('﻿' + csv));
+      }
     }
 
     /* Expose load/delete globally so inline onclick can reach them */
