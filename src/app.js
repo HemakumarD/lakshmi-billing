@@ -2308,8 +2308,8 @@
     }
 
     function loadTcCert(entry) {
-      showView('tc');
-      /* Restore agency + product */
+      /* Silently populate form fields then immediately download PDF */
+      /* 1. Set agency */
       var agSel = $('tc-agency');
       if (agSel) {
         for (var i = 0; i < agSel.options.length; i++) {
@@ -2319,6 +2319,7 @@
         }
         populateTcProducts();
       }
+      /* 2. Set product */
       var prSel = $('tc-product');
       if (prSel) {
         for (var j = 0; j < prSel.options.length; j++) {
@@ -2328,21 +2329,45 @@
         }
         renderParamInputs();
       }
-      /* Restore header fields */
+      /* 3. Restore header fields */
       if ($('tc-dc'))    $('tc-dc').value    = entry.dc    || '';
       if ($('tc-date'))  $('tc-date').value  = entry.date  || '';
       if ($('tc-truck')) $('tc-truck').value = entry.truck || '';
-      /* Restore param results */
+      /* 4. Restore param results */
       if (entry.params) {
         entry.params.forEach(function(p, idx) {
           var el = $('tc-res-' + idx);
           if (el) el.value = p.result || '';
         });
       }
-      renderTcPreview();
-      /* Scroll to form */
-      var card = $('tc-agency');
-      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      /* 5. Build cert data directly from entry (avoids relying on DOM timing) */
+      var cert = {
+        agency:  entry.agency  || '',
+        product: entry.product || '',
+        params:  entry.params  || [],
+        dc:      entry.dc      || '',
+        date:    entry.date    || '',
+        truck:   entry.truck   || ''
+      };
+      /* 6. Generate and download PDF immediately */
+      if (!(window.jspdf && window.jspdf.jsPDF)) { toast('PDF maker not loaded. Try refreshing.'); return; }
+      var ag  = cert.agency;
+      var biz = tcBiz(ag);
+      var images = getImagesForTC(ag);
+      var doc = newDoc('portrait');
+      var L = E.layoutCert(cert, biz, images, E.pdfMeasure(doc));
+      E.toPDF(doc, L);
+      var date = cert.date || new Date().toISOString().slice(0, 10);
+      var fname = 'TestCert_' + (ag === 'lakshmi' ? 'LAK' : 'GAR') + '_' + date.replace(/-/g, '') + '.pdf';
+      var blob = doc.output('blob');
+      if (navigator.share && navigator.canShare) {
+        var file = new File([blob], fname, { type: 'application/pdf' });
+        if (navigator.canShare({ files: [file] })) {
+          navigator.share({ files: [file] }).catch(function () { doc.save(fname); });
+          return;
+        }
+      }
+      doc.save(fname);
     }
 
     function renderTcSaved() {
