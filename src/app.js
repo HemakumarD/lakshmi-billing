@@ -2360,7 +2360,8 @@
       var date = cert.date || new Date().toISOString().slice(0, 10);
       var fname = 'TestCert_' + (ag === 'lakshmi' ? 'LAK' : 'GAR') + '_' + date.replace(/-/g, '') + '.pdf';
       var blob = doc.output('blob');
-      if (navigator.share && navigator.canShare) {
+      var isMobile = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+      if (isMobile && navigator.share && navigator.canShare) {
         var file = new File([blob], fname, { type: 'application/pdf' });
         if (navigator.canShare({ files: [file] })) {
           navigator.share({ files: [file] }).catch(function () { doc.save(fname); });
