@@ -282,11 +282,14 @@
     <div class="card">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
         <h1 style="margin:0;font-size:16px">Saved Test Certificates <span id="tc-saved-count" style="font-size:12px;color:#888;font-weight:400"></span></h1>
-        <select id="tc-saved-filter" style="font-size:12px;border:1px solid #ccc;border-radius:6px;padding:4px 10px;color:#333">
-          <option value="">All Agencies</option>
-          <option value="lakshmi">Lakshmi Agency</option>
-          <option value="garuda">Garuda Agency</option>
-        </select>
+        <div style="display:flex;gap:6px;align-items:center">
+          <select id="tc-saved-filter" style="font-size:12px;border:1px solid #ccc;border-radius:6px;padding:4px 10px;color:#333">
+            <option value="">All Agencies</option>
+            <option value="lakshmi">Lakshmi Agency</option>
+            <option value="garuda">Garuda Agency</option>
+          </select>
+          <button id="tc-export-btn" type="button" style="font-size:12px;padding:4px 10px;background:#34a853;color:#fff;border:none;border-radius:6px;cursor:pointer;white-space:nowrap">📥 Export Excel</button>
+        </div>
       </div>
       <div id="tc-saved-list"></div>
     </div>
@@ -471,7 +474,7 @@
 </div>
 
 <!-- Version badge -->
-<div style="position:fixed;bottom:6px;right:8px;font-size:10px;color:#aaa;z-index:1000;pointer-events:none;">v39</div>
+<div style="position:fixed;bottom:6px;right:8px;font-size:10px;color:#aaa;z-index:1000;pointer-events:none;">v40</div>
 
 <!-- Google Sign-in Prompt Modal -->
 <div id="gSignInModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;align-items:center;justify-content:center;">

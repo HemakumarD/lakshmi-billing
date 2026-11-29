@@ -490,11 +490,14 @@ label.f .cust-wrap input {
     <div class="card">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
         <h1 style="margin:0;font-size:16px">Saved Test Certificates <span id="tc-saved-count" style="font-size:12px;color:#888;font-weight:400"></span></h1>
-        <select id="tc-saved-filter" style="font-size:12px;border:1px solid #ccc;border-radius:6px;padding:4px 10px;color:#333">
-          <option value="">All Agencies</option>
-          <option value="lakshmi">Lakshmi Agency</option>
-          <option value="garuda">Garuda Agency</option>
-        </select>
+        <div style="display:flex;gap:6px;align-items:center">
+          <select id="tc-saved-filter" style="font-size:12px;border:1px solid #ccc;border-radius:6px;padding:4px 10px;color:#333">
+            <option value="">All Agencies</option>
+            <option value="lakshmi">Lakshmi Agency</option>
+            <option value="garuda">Garuda Agency</option>
+          </select>
+          <button id="tc-export-btn" type="button" style="font-size:12px;padding:4px 10px;background:#34a853;color:#fff;border:none;border-radius:6px;cursor:pointer;white-space:nowrap">📥 Export Excel</button>
+        </div>
       </div>
       <div id="tc-saved-list"></div>
     </div>
@@ -679,7 +682,7 @@ label.f .cust-wrap input {
 </div>
 
 <!-- Version badge -->
-<div style="position:fixed;bottom:6px;right:8px;font-size:10px;color:#aaa;z-index:1000;pointer-events:none;">v39</div>
+<div style="position:fixed;bottom:6px;right:8px;font-size:10px;color:#aaa;z-index:1000;pointer-events:none;">v40</div>
 
 <!-- Google Sign-in Prompt Modal -->
 <div id="gSignInModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;align-items:center;justify-content:center;">
@@ -3877,6 +3880,60 @@ if (typeof module !== 'undefined' && module.exports) module.exports = InvoiceEng
       wrap.innerHTML = html;
     }
 
+    function exportTcToExcel() {
+      var list = tcSavedList();
+      var filter = ($('tc-saved-filter') || {}).value || '';
+      if (filter) list = list.filter(function(e){ return e.agency === filter; });
+      if (!list.length) { alert('No saved certificates to export.'); return; }
+
+      /* Collect all unique param names across all entries */
+      var allParams = [];
+      list.forEach(function(e) {
+        (e.params || []).forEach(function(p) {
+          if (p.name && allParams.indexOf(p.name) === -1) allParams.push(p.name);
+        });
+      });
+
+      /* Build CSV rows */
+      var esc = function(v) {
+        var s = String(v == null ? '' : v);
+        if (s.indexOf(',') > -1 || s.indexOf('"') > -1 || s.indexOf('\n') > -1)
+          return '"' + s.replace(/"/g, '""') + '"';
+        return s;
+      };
+
+      var headers = ['Agency', 'Product', 'DC Number', 'Date', 'Truck Number'].concat(allParams).concat(['Saved On']);
+      var rows = [headers.map(esc).join(',')];
+
+      list.forEach(function(e) {
+        var row = [
+          e.agency || '',
+          e.product || '',
+          e.dc || '',
+          e.date || '',
+          e.truck || ''
+        ];
+        allParams.forEach(function(pname) {
+          var found = (e.params || []).find(function(p){ return p.name === pname; });
+          row.push(found ? (found.result || '') : '');
+        });
+        row.push(e.savedAt ? new Date(e.savedAt).toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' }) : '');
+        rows.push(row.map(esc).join(','));
+      });
+
+      var csv = rows.join('\r\n');
+      var blob = new Blob([csv], { type: 'text/csv' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      var label = filter ? filter.charAt(0).toUpperCase() + filter.slice(1) + '-' : '';
+      a.download = 'TC-' + label + new Date().toISOString().slice(0,10) + '.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
     /* Expose load/delete globally so inline onclick can reach them */
     window.tcLoadEntry = function(id) {
       var entry = tcSavedList().find(function(e){ return e.id === id; });
@@ -3910,6 +3967,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = InvoiceEng
     $('tc-date').addEventListener('change', renderTcPreview);
 
     $('tc-saved-filter').addEventListener('change', renderTcSaved);
+    $('tc-export-btn').addEventListener('click', exportTcToExcel);
   }());
 
 })();

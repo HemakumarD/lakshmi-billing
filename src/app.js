@@ -2395,6 +2395,60 @@
       wrap.innerHTML = html;
     }
 
+    function exportTcToExcel() {
+      var list = tcSavedList();
+      var filter = ($('tc-saved-filter') || {}).value || '';
+      if (filter) list = list.filter(function(e){ return e.agency === filter; });
+      if (!list.length) { alert('No saved certificates to export.'); return; }
+
+      /* Collect all unique param names across all entries */
+      var allParams = [];
+      list.forEach(function(e) {
+        (e.params || []).forEach(function(p) {
+          if (p.name && allParams.indexOf(p.name) === -1) allParams.push(p.name);
+        });
+      });
+
+      /* Build CSV rows */
+      var esc = function(v) {
+        var s = String(v == null ? '' : v);
+        if (s.indexOf(',') > -1 || s.indexOf('"') > -1 || s.indexOf('\n') > -1)
+          return '"' + s.replace(/"/g, '""') + '"';
+        return s;
+      };
+
+      var headers = ['Agency', 'Product', 'DC Number', 'Date', 'Truck Number'].concat(allParams).concat(['Saved On']);
+      var rows = [headers.map(esc).join(',')];
+
+      list.forEach(function(e) {
+        var row = [
+          e.agency || '',
+          e.product || '',
+          e.dc || '',
+          e.date || '',
+          e.truck || ''
+        ];
+        allParams.forEach(function(pname) {
+          var found = (e.params || []).find(function(p){ return p.name === pname; });
+          row.push(found ? (found.result || '') : '');
+        });
+        row.push(e.savedAt ? new Date(e.savedAt).toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' }) : '');
+        rows.push(row.map(esc).join(','));
+      });
+
+      var csv = rows.join('\r\n');
+      var blob = new Blob([csv], { type: 'text/csv' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      var label = filter ? filter.charAt(0).toUpperCase() + filter.slice(1) + '-' : '';
+      a.download = 'TC-' + label + new Date().toISOString().slice(0,10) + '.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
     /* Expose load/delete globally so inline onclick can reach them */
     window.tcLoadEntry = function(id) {
       var entry = tcSavedList().find(function(e){ return e.id === id; });
@@ -2428,6 +2482,7 @@
     $('tc-date').addEventListener('change', renderTcPreview);
 
     $('tc-saved-filter').addEventListener('change', renderTcSaved);
+    $('tc-export-btn').addEventListener('click', exportTcToExcel);
   }());
 
 })();

@@ -1,5 +1,5 @@
 /* Lakshmi Agency Billing – Service Worker */
-const CACHE = 'lakshmi-billing-v39';
+const CACHE = 'lakshmi-billing-v40';
 const ASSETS = [
   '/lakshmi-billing/',
   '/lakshmi-billing/index.html',
