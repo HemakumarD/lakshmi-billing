@@ -1104,13 +1104,14 @@
 
   /* ---------- views, toast, wiring ---------- */
   function showView(name) {
-    ['bill', 'saved', 'cn', 'saved-cn', 'tc', 'biz'].forEach(function (vw) {
+    ['bill', 'saved', 'cn', 'saved-cn', 'tc', 'saved-tc', 'biz'].forEach(function (vw) {
       $('view-' + vw).hidden = vw !== name;
       var tab = $('tab-' + vw);
       if (tab) tab.setAttribute('aria-selected', vw === name ? 'true' : 'false');
     });
     if (name !== 'biz') saveBizNow();
     if (name === 'saved-cn') refreshCNList();
+    if (name === 'saved-tc') renderTcSaved();
     window.scrollTo(0, 0);
   }
 
@@ -2172,6 +2173,9 @@
           (p.isSSA ? '' : '<span style="font-size:10px;color:#888;display:block;margin-top:1px">enter value only (% added auto)</span>') +
           '</td>';
         tbody.appendChild(tr);
+        /* auto-preview on result input */
+        var inp = tr.querySelector('input');
+        if (inp) inp.addEventListener('input', renderTcPreview);
       });
       $('tc-params-inputs').style.display = '';
     }
@@ -2280,6 +2284,7 @@
       list.unshift(entry);                    /* newest first */
       lsSet(TC_SAVED_KEY, JSON.stringify(list));
       renderTcSaved();
+      updateTcBadge();
       var btn = $('tc-save-btn');
       btn.textContent = 'Saved ✓';
       btn.style.background = '#34a853';
@@ -2293,6 +2298,13 @@
       var list = tcSavedList().filter(function(e){ return e.id !== id; });
       lsSet(TC_SAVED_KEY, JSON.stringify(list));
       renderTcSaved();
+      updateTcBadge();
+    }
+
+    function updateTcBadge() {
+      var n = tcSavedList().length;
+      var el = $('tcSavedCount');
+      if (el) el.textContent = n ? '(' + n + ')' : '';
     }
 
     function loadTcCert(entry) {
@@ -2395,6 +2407,7 @@
     /* Init */
     populateTcProducts();
     renderTcSaved();
+    updateTcBadge();
 
     $('tc-agency').addEventListener('change', function () {
       populateTcProducts();   /* repopulates products then auto-renders via product change */
@@ -2407,10 +2420,13 @@
     $('tc-preview-btn').addEventListener('click', renderTcPreview);
     $('tc-save-btn').addEventListener('click', saveTcCert);
     $('tc-pdf-btn').addEventListener('click', downloadTcPdf);
-    $('tc-date').addEventListener('change', function () {
-      /* auto re-render preview if pane is already visible */
-      if ($('tc-preview-pane').style.display !== 'none') renderTcPreview();
+
+    /* auto-preview on header field changes */
+    ['tc-dc', 'tc-truck'].forEach(function (id) {
+      $( id ).addEventListener('input', renderTcPreview);
     });
+    $('tc-date').addEventListener('change', renderTcPreview);
+
     $('tc-saved-filter').addEventListener('change', renderTcSaved);
   }());
 

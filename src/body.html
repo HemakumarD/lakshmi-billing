@@ -12,6 +12,7 @@
       <button class="tab" role="tab" id="tab-cn" data-view="cn" aria-selected="false">Credit Notes <span class="n" id="cnCount"></span></button>
       <button class="tab" role="tab" id="tab-saved-cn" data-view="saved-cn" aria-selected="false">Saved CNs <span class="n" id="savedCnCount"></span></button>
       <button class="tab" role="tab" id="tab-tc" data-view="tc" aria-selected="false">Test Cert</button>
+      <button class="tab" role="tab" id="tab-saved-tc" data-view="saved-tc" aria-selected="false">Saved TCs <span class="n" id="tcSavedCount"></span></button>
       <button class="tab" role="tab" id="tab-biz" data-view="biz" aria-selected="false">Settings</button>
     </nav>
   </div>
@@ -267,26 +268,27 @@
             </table>
           </div>
         </div>
-        <div class="btn-row">
-          <button class="btn" id="tc-preview-btn">Preview</button>
-          <button class="btn primary" id="tc-save-btn">Save TC</button>
-          <button class="btn" id="tc-pdf-btn">Download PDF</button>
+        <div class="btn-row" style="gap:8px">
+          <button class="btn primary" id="tc-save-btn" style="flex:1">💾 Save TC</button>
+          <button class="btn" id="tc-pdf-btn" style="flex:1">⬇ Download PDF</button>
         </div>
       </div>
       <div class="preview-pane" id="tc-preview-pane" style="display:none;margin-top:12px"></div>
     </div>
+  </section>
 
-    <!-- Saved Test Certificates tree -->
-    <div class="card" style="margin-top:18px">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-        <h2 style="margin:0;font-size:14px;color:#1a73e8">Saved Test Certificates <span id="tc-saved-count" style="font-size:11px;color:#888;font-weight:400"></span></h2>
-        <select id="tc-saved-filter" style="font-size:12px;border:1px solid #ccc;border-radius:6px;padding:3px 8px;color:#333">
+  <!-- ============ Saved Test Certificates ============ -->
+  <section id="view-saved-tc" hidden>
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+        <h1 style="margin:0;font-size:16px">Saved Test Certificates <span id="tc-saved-count" style="font-size:12px;color:#888;font-weight:400"></span></h1>
+        <select id="tc-saved-filter" style="font-size:12px;border:1px solid #ccc;border-radius:6px;padding:4px 10px;color:#333">
           <option value="">All Agencies</option>
           <option value="lakshmi">Lakshmi Agency</option>
           <option value="garuda">Garuda Agency</option>
         </select>
       </div>
-      <div id="tc-saved-list" style="max-height:340px;overflow-y:auto"></div>
+      <div id="tc-saved-list"></div>
     </div>
   </section>
 

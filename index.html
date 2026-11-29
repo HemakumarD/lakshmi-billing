@@ -220,6 +220,7 @@ label.f .cust-wrap input {
       <button class="tab" role="tab" id="tab-cn" data-view="cn" aria-selected="false">Credit Notes <span class="n" id="cnCount"></span></button>
       <button class="tab" role="tab" id="tab-saved-cn" data-view="saved-cn" aria-selected="false">Saved CNs <span class="n" id="savedCnCount"></span></button>
       <button class="tab" role="tab" id="tab-tc" data-view="tc" aria-selected="false">Test Cert</button>
+      <button class="tab" role="tab" id="tab-saved-tc" data-view="saved-tc" aria-selected="false">Saved TCs <span class="n" id="tcSavedCount"></span></button>
       <button class="tab" role="tab" id="tab-biz" data-view="biz" aria-selected="false">Settings</button>
     </nav>
   </div>
@@ -475,26 +476,27 @@ label.f .cust-wrap input {
             </table>
           </div>
         </div>
-        <div class="btn-row">
-          <button class="btn" id="tc-preview-btn">Preview</button>
-          <button class="btn primary" id="tc-save-btn">Save TC</button>
-          <button class="btn" id="tc-pdf-btn">Download PDF</button>
+        <div class="btn-row" style="gap:8px">
+          <button class="btn primary" id="tc-save-btn" style="flex:1">💾 Save TC</button>
+          <button class="btn" id="tc-pdf-btn" style="flex:1">⬇ Download PDF</button>
         </div>
       </div>
       <div class="preview-pane" id="tc-preview-pane" style="display:none;margin-top:12px"></div>
     </div>
+  </section>
 
-    <!-- Saved Test Certificates tree -->
-    <div class="card" style="margin-top:18px">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-        <h2 style="margin:0;font-size:14px;color:#1a73e8">Saved Test Certificates <span id="tc-saved-count" style="font-size:11px;color:#888;font-weight:400"></span></h2>
-        <select id="tc-saved-filter" style="font-size:12px;border:1px solid #ccc;border-radius:6px;padding:3px 8px;color:#333">
+  <!-- ============ Saved Test Certificates ============ -->
+  <section id="view-saved-tc" hidden>
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+        <h1 style="margin:0;font-size:16px">Saved Test Certificates <span id="tc-saved-count" style="font-size:12px;color:#888;font-weight:400"></span></h1>
+        <select id="tc-saved-filter" style="font-size:12px;border:1px solid #ccc;border-radius:6px;padding:4px 10px;color:#333">
           <option value="">All Agencies</option>
           <option value="lakshmi">Lakshmi Agency</option>
           <option value="garuda">Garuda Agency</option>
         </select>
       </div>
-      <div id="tc-saved-list" style="max-height:340px;overflow-y:auto"></div>
+      <div id="tc-saved-list"></div>
     </div>
   </section>
 
@@ -2581,13 +2583,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = InvoiceEng
 
   /* ---------- views, toast, wiring ---------- */
   function showView(name) {
-    ['bill', 'saved', 'cn', 'saved-cn', 'tc', 'biz'].forEach(function (vw) {
+    ['bill', 'saved', 'cn', 'saved-cn', 'tc', 'saved-tc', 'biz'].forEach(function (vw) {
       $('view-' + vw).hidden = vw !== name;
       var tab = $('tab-' + vw);
       if (tab) tab.setAttribute('aria-selected', vw === name ? 'true' : 'false');
     });
     if (name !== 'biz') saveBizNow();
     if (name === 'saved-cn') refreshCNList();
+    if (name === 'saved-tc') renderTcSaved();
     window.scrollTo(0, 0);
   }
 
@@ -3649,6 +3652,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = InvoiceEng
           (p.isSSA ? '' : '<span style="font-size:10px;color:#888;display:block;margin-top:1px">enter value only (% added auto)</span>') +
           '</td>';
         tbody.appendChild(tr);
+        /* auto-preview on result input */
+        var inp = tr.querySelector('input');
+        if (inp) inp.addEventListener('input', renderTcPreview);
       });
       $('tc-params-inputs').style.display = '';
     }
@@ -3757,6 +3763,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = InvoiceEng
       list.unshift(entry);                    /* newest first */
       lsSet(TC_SAVED_KEY, JSON.stringify(list));
       renderTcSaved();
+      updateTcBadge();
       var btn = $('tc-save-btn');
       btn.textContent = 'Saved ✓';
       btn.style.background = '#34a853';
@@ -3770,6 +3777,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = InvoiceEng
       var list = tcSavedList().filter(function(e){ return e.id !== id; });
       lsSet(TC_SAVED_KEY, JSON.stringify(list));
       renderTcSaved();
+      updateTcBadge();
+    }
+
+    function updateTcBadge() {
+      var n = tcSavedList().length;
+      var el = $('tcSavedCount');
+      if (el) el.textContent = n ? '(' + n + ')' : '';
     }
 
     function loadTcCert(entry) {
@@ -3872,6 +3886,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = InvoiceEng
     /* Init */
     populateTcProducts();
     renderTcSaved();
+    updateTcBadge();
 
     $('tc-agency').addEventListener('change', function () {
       populateTcProducts();   /* repopulates products then auto-renders via product change */
@@ -3884,10 +3899,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = InvoiceEng
     $('tc-preview-btn').addEventListener('click', renderTcPreview);
     $('tc-save-btn').addEventListener('click', saveTcCert);
     $('tc-pdf-btn').addEventListener('click', downloadTcPdf);
-    $('tc-date').addEventListener('change', function () {
-      /* auto re-render preview if pane is already visible */
-      if ($('tc-preview-pane').style.display !== 'none') renderTcPreview();
+
+    /* auto-preview on header field changes */
+    ['tc-dc', 'tc-truck'].forEach(function (id) {
+      $( id ).addEventListener('input', renderTcPreview);
     });
+    $('tc-date').addEventListener('change', renderTcPreview);
+
     $('tc-saved-filter').addEventListener('change', renderTcSaved);
   }());
 
