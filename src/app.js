@@ -1104,14 +1104,15 @@
 
   /* ---------- views, toast, wiring ---------- */
   function showView(name) {
-    ['bill', 'saved', 'cn', 'saved-cn', 'tc', 'saved-tc', 'biz'].forEach(function (vw) {
-      $('view-' + vw).hidden = vw !== name;
+    ['bill', 'saved', 'cn', 'saved-cn', 'tc', 'biz'].forEach(function (vw) {
+      var el = $('view-' + vw);
+      if (el) el.hidden = vw !== name;
       var tab = $('tab-' + vw);
       if (tab) tab.setAttribute('aria-selected', vw === name ? 'true' : 'false');
     });
     if (name !== 'biz') saveBizNow();
     if (name === 'saved-cn') refreshCNList();
-    if (name === 'saved-tc') renderTcSaved();
+    if (name === 'tc') renderTcSaved();
     window.scrollTo(0, 0);
   }
 
@@ -2371,54 +2372,104 @@
       doc.save(fname);
     }
 
+    /* ── Tree collapse state ── */
+    var tcTreeOpen = true;
+    window.tcToggleTree = function() {
+      tcTreeOpen = !tcTreeOpen;
+      var wrap  = $('tc-saved-list');
+      var arrow = $('tc-tree-arrow');
+      if (wrap)  wrap.style.display  = tcTreeOpen ? '' : 'none';
+      if (arrow) arrow.style.transform = tcTreeOpen ? '' : 'rotate(-90deg)';
+    };
+
+    /* Track which product groups are collapsed: key = product name */
+    var tcGroupCollapsed = {};
+    window.tcToggleGroup = function(prod) {
+      tcGroupCollapsed[prod] = !tcGroupCollapsed[prod];
+      renderTcSaved();
+    };
+
     function renderTcSaved() {
-      var list    = tcSavedList();
-      var filter  = ($('tc-saved-filter') || {}).value || '';
-      var cnt     = $('tc-saved-count');
-      var wrap    = $('tc-saved-list');
+      var list   = tcSavedList();
+      var filter = ($('tc-saved-filter') || {}).value || '';
+      var cnt    = $('tc-saved-count');
+      var wrap   = $('tc-saved-list');
       if (!wrap) return;
 
       if (filter) list = list.filter(function(e){ return e.agency === filter; });
-
-      if (cnt) cnt.textContent = '(' + list.length + ')';
+      if (cnt) cnt.textContent = list.length ? '(' + list.length + ')' : '';
 
       if (!list.length) {
-        wrap.innerHTML = '<div style="color:#aaa;font-size:12px;text-align:center;padding:18px 0">No saved certificates yet.<br>Fill the form and click <b>Save TC</b>.</div>';
+        wrap.innerHTML = '<div style="color:#aaa;font-size:12px;text-align:center;padding:14px 0">'
+                       + 'No saved certificates yet. Fill the form and tap <b>💾 Save TC</b>.</div>';
         return;
       }
 
       /* Group by product */
-      var groups = {};
+      var groups = {}, order = [];
       list.forEach(function(e) {
         var key = e.product || 'Unknown';
-        if (!groups[key]) groups[key] = [];
+        if (!groups[key]) { groups[key] = []; order.push(key); }
         groups[key].push(e);
       });
 
-      var html = '';
-      Object.keys(groups).forEach(function(prod) {
-        html += '<div style="margin-bottom:10px">';
-        html += '<div style="font-size:11px;font-weight:700;color:#1a73e8;padding:4px 6px;background:#e8f0fe;border-radius:5px;margin-bottom:4px;letter-spacing:.4px">'
-              + prod.toUpperCase() + ' <span style="font-weight:400;color:#5f6368">(' + groups[prod].length + ')</span></div>';
-        groups[prod].forEach(function(e) {
-          var dt = e.date || '—';
-          var dc = e.dc   ? 'DC ' + e.dc : '';
-          var saved = new Date(e.savedAt).toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'2-digit' });
-          html += '<div style="display:flex;align-items:center;justify-content:space-between;padding:5px 6px 5px 10px;border-left:3px solid #dadce0;margin-bottom:3px;border-radius:0 5px 5px 0;background:#fafafa">'
-                +   '<div style="flex:1;min-width:0">'
-                +     '<div style="font-size:11.5px;color:#202124;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'
-                +       (dc ? dc + ' &nbsp;·&nbsp; ' : '') + 'Date: ' + dt
-                +     '</div>'
-                +     '<div style="font-size:10px;color:#9aa0a6;margin-top:1px">Saved ' + saved + '</div>'
-                +   '</div>'
-                +   '<div style="display:flex;gap:5px;margin-left:8px;flex-shrink:0">'
-                +     '<button onclick="tcLoadEntry(' + e.id + ')" style="font-size:11px;padding:2px 8px;border:1px solid #1a73e8;color:#1a73e8;background:#fff;border-radius:4px;cursor:pointer">Load</button>'
-                +     '<button onclick="tcDeleteEntry(' + e.id + ')" style="font-size:11px;padding:2px 8px;border:1px solid #ea4335;color:#ea4335;background:#fff;border-radius:4px;cursor:pointer">✕</button>'
-                +   '</div>'
-                + '</div>';
-        });
-        html += '</div>';
+      var html = '<div style="border:1px solid #e0e0e0;border-radius:8px;overflow:hidden">';
+      order.forEach(function(prod, gi) {
+        var entries  = groups[prod];
+        var collapsed = tcGroupCollapsed[prod];
+        var isLast   = gi === order.length - 1;
+        /* Product group header */
+        html += '<div onclick="tcToggleGroup(\'' + prod.replace(/'/g, "\\'") + '\')" '
+              +      'style="display:flex;align-items:center;justify-content:space-between;'
+              +             'padding:8px 12px;background:#f1f3f4;cursor:pointer;user-select:none;'
+              +             (gi > 0 ? 'border-top:1px solid #e0e0e0;' : '') + '">'
+              +   '<span style="font-size:12px;font-weight:700;color:#1a73e8;letter-spacing:.3px">'
+              +     '📦 ' + prod.toUpperCase()
+              +     ' <span style="font-weight:400;color:#5f6368;font-size:11px">(' + entries.length + ')</span>'
+              +   '</span>'
+              +   '<span style="font-size:12px;color:#5f6368;transition:transform .2s;display:inline-block;'
+              +         'transform:' + (collapsed ? 'rotate(-90deg)' : '') + '">▼</span>'
+              + '</div>';
+
+        /* Entries (hidden when collapsed) */
+        if (!collapsed) {
+          entries.forEach(function(e, ei) {
+            var dt    = e.date ? new Date(e.date + 'T00:00:00').toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' }) : '—';
+            var dc    = e.dc   ? 'DC ' + e.dc : '—';
+            var truck = e.truck || '';
+            var saved = e.savedAt ? new Date(e.savedAt).toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'2-digit' }) : '';
+            var agLabel = e.agency === 'garuda' ? 'Garuda' : 'Lakshmi';
+            var isLastEntry = ei === entries.length - 1;
+            html += '<div style="display:flex;align-items:center;justify-content:space-between;'
+                  +            'padding:7px 12px 7px 20px;background:#fff;'
+                  +            (!isLastEntry || !isLast ? 'border-bottom:1px solid #f0f0f0;' : '') + '">'
+                  +   '<div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0">'
+                  +     '<span style="font-size:16px;line-height:1">📄</span>'
+                  +     '<div style="min-width:0">'
+                  +       '<div style="font-size:12px;color:#202124;font-weight:500">'
+                  +         dc + (truck ? ' &nbsp;·&nbsp; ' + truck : '')
+                  +       '</div>'
+                  +       '<div style="font-size:10.5px;color:#80868b;margin-top:1px">'
+                  +         agLabel + ' &nbsp;·&nbsp; ' + dt
+                  +         (saved ? ' &nbsp;·&nbsp; Saved ' + saved : '')
+                  +       '</div>'
+                  +     '</div>'
+                  +   '</div>'
+                  +   '<div style="display:flex;gap:5px;flex-shrink:0;margin-left:8px">'
+                  +     '<button onclick="tcLoadEntry(' + e.id + ')" '
+                  +             'title="Download PDF" '
+                  +             'style="font-size:12px;padding:3px 10px;background:#1a73e8;color:#fff;'
+                  +                    'border:none;border-radius:5px;cursor:pointer;white-space:nowrap">⬇ PDF</button>'
+                  +     '<button onclick="tcDeleteEntry(' + e.id + ')" '
+                  +             'title="Delete" '
+                  +             'style="font-size:12px;padding:3px 8px;background:#fff;color:#ea4335;'
+                  +                    'border:1px solid #ea4335;border-radius:5px;cursor:pointer">✕</button>'
+                  +   '</div>'
+                  + '</div>';
+          });
+        }
       });
+      html += '</div>';
       wrap.innerHTML = html;
     }
 
