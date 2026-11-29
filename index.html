@@ -30,9 +30,9 @@ if ('serviceWorker' in navigator) {
   --ink: #252423;
   --muted: #605E5C;
   --line: #E1DFDD;
-  --accent: #0078D4;
+  --accent: #1b6a39;
   --accent-ink: #ffffff;
-  --accent-soft: #EFF6FC;
+  --accent-soft: #e2efe5;
   --danger: #A4262C;
   --warn-bg: #FFF4CE;
   --warn-ink: #7A4F00;
@@ -46,7 +46,7 @@ if ('serviceWorker' in navigator) {
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #1B1A19; --surface: #252423; --ink: #F3F2F1; --muted: #C8C6C4; --line: #3B3A39;
-    --accent: #479EF5; --accent-ink: #000000; --accent-soft: #1B3A5C; --danger: #F1707B;
+    --accent: #62c086; --accent-ink: #0b1a10; --accent-soft: #1e3326; --danger: #F1707B;
     --warn-bg: #3D2F00; --warn-ink: #FCD116;
     --header-bg: #1B1A19; --header-ink: #F3F2F1; --header-muted: #C8C6C4;
     color-scheme: dark;
@@ -54,7 +54,7 @@ if ('serviceWorker' in navigator) {
 }
 :root[data-theme="dark"] {
   --bg: #1B1A19; --surface: #252423; --ink: #F3F2F1; --muted: #C8C6C4; --line: #3B3A39;
-  --accent: #479EF5; --accent-ink: #000000; --accent-soft: #1B3A5C; --danger: #F1707B;
+  --accent: #62c086; --accent-ink: #0b1a10; --accent-soft: #1e3326; --danger: #F1707B;
   --warn-bg: #3D2F00; --warn-ink: #FCD116;
   --header-bg: #1B1A19; --header-ink: #F3F2F1; --header-muted: #C8C6C4;
   color-scheme: dark;
@@ -125,7 +125,7 @@ label.f .up { text-transform: uppercase; }
 .btn { border: 1px solid #8A8886; background: var(--surface); color: var(--ink); border-radius: 2px; padding: 8px 16px; font-weight: 600; font-size: 14px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; text-align: center; transition: background .1s, border-color .1s; }
 .btn:hover { background: #F3F2F1; border-color: var(--accent); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.btn.primary:hover { background: #106EBE; border-color: #106EBE; }
+.btn.primary:hover { background: #145228; border-color: #145228; }
 .btn.small { padding: 5px 10px; font-size: 12px; }
 .btn.danger { color: var(--danger); border-color: #D13438; }
 .btn.cn-btn { color: #A4262C; border-color: #D13438; }
@@ -161,7 +161,7 @@ label.f .up { text-transform: uppercase; }
 .imgbox .ops { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
 .imgbox b { display: block; }
 
-#toast { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); background: #252423; color: #F3F2F1; padding: 10px 18px; border-radius: 2px; max-width: min(92vw, 520px); z-index: 20; font-weight: 500; font-size: 14px; box-shadow: 0 4px 16px rgba(0,0,0,.24); border-left: 3px solid #0078D4; }
+#toast { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); background: #252423; color: #F3F2F1; padding: 10px 18px; border-radius: 2px; max-width: min(92vw, 520px); z-index: 20; font-weight: 500; font-size: 14px; box-shadow: 0 4px 16px rgba(0,0,0,.24); border-left: 3px solid #1b6a39; }
 @media (prefers-reduced-motion: no-preference) { .btn, .tab { transition: border-color .15s, background-color .15s; } }
 .locked, label.f input[readonly] { background: transparent; border-style: dashed; color: var(--muted); }
 .gwrap { overflow-x: auto; }
@@ -184,8 +184,8 @@ label.f .up { text-transform: uppercase; }
 .supplier-select.ag-lakshmi { background-color: #7c3aed; color: #fff; }
 .supplier-select.ag-garuda  { background-color: #0369a1; color: #fff; }
 .supplier-select.ag-apr     { background-color: #b45309; color: #fff; }
-.export-btn { background: #0078D4; color: #fff; border: none; border-radius: 2px; padding: 7px 18px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.18); transition: background .1s; display: flex; align-items: center; }
-.export-btn:hover { background: #106EBE; }
+.export-btn { background: #1b6a39; color: #fff; border: none; border-radius: 2px; padding: 7px 18px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.18); transition: background .1s; display: flex; align-items: center; }
+.export-btn:hover { background: #145228; }
 .biz + .biz { margin-top: 16px; }
 /* ---- custom customer dropdown ---- */
 .cust-wrap { position: relative; display: flex;
@@ -695,7 +695,7 @@ label.f .cust-wrap input {
 </div>
 
 <!-- Version badge -->
-<div style="position:fixed;bottom:6px;right:8px;font-size:10px;color:#aaa;z-index:1000;pointer-events:none;">v48</div>
+<div style="position:fixed;bottom:6px;right:8px;font-size:10px;color:#aaa;z-index:1000;pointer-events:none;">v49</div>
 
 <!-- Google Sign-in Prompt Modal -->
 <div id="gSignInModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;align-items:center;justify-content:center;">
