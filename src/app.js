@@ -2379,7 +2379,7 @@
       var wrap  = $('tc-saved-list');
       var arrow = $('tc-tree-arrow');
       if (wrap)  wrap.style.display  = tcTreeOpen ? '' : 'none';
-      if (arrow) arrow.style.transform = tcTreeOpen ? '' : 'rotate(-90deg)';
+      if (arrow) arrow.style.transform = tcTreeOpen ? 'rotate(90deg)' : 'rotate(0deg)';
     };
 
     /* Track which product groups are collapsed: key = product name */
@@ -2418,17 +2418,17 @@
         var entries  = groups[prod];
         var collapsed = tcGroupCollapsed[prod];
         var isLast   = gi === order.length - 1;
-        /* Product group header */
+        /* Product group header — Power BI style arrow on left */
         html += '<div onclick="tcToggleGroup(\'' + prod.replace(/'/g, "\\'") + '\')" '
-              +      'style="display:flex;align-items:center;justify-content:space-between;'
+              +      'style="display:flex;align-items:center;gap:6px;'
               +             'padding:8px 12px;background:#f1f3f4;cursor:pointer;user-select:none;'
               +             (gi > 0 ? 'border-top:1px solid #e0e0e0;' : '') + '">'
-              +   '<span style="font-size:12px;font-weight:700;color:#1a73e8;letter-spacing:.3px">'
-              +     '📦 ' + prod.toUpperCase()
+              +   '<span style="font-size:11px;color:#1a73e8;display:inline-block;width:14px;text-align:center;'
+              +         'transition:transform .15s;transform:' + (collapsed ? 'rotate(0deg)' : 'rotate(90deg)') + '">▶</span>'
+              +   '<span style="font-size:12px;font-weight:700;color:#1a73e8;letter-spacing:.3px;flex:1">'
+              +     prod.toUpperCase()
               +     ' <span style="font-weight:400;color:#5f6368;font-size:11px">(' + entries.length + ')</span>'
               +   '</span>'
-              +   '<span style="font-size:12px;color:#5f6368;transition:transform .2s;display:inline-block;'
-              +         'transform:' + (collapsed ? 'rotate(-90deg)' : '') + '">▼</span>'
               + '</div>';
 
         /* Entries (hidden when collapsed) */
@@ -2443,8 +2443,8 @@
             html += '<div style="display:flex;align-items:center;justify-content:space-between;'
                   +            'padding:7px 12px 7px 20px;background:#fff;'
                   +            (!isLastEntry || !isLast ? 'border-bottom:1px solid #f0f0f0;' : '') + '">'
-                  +   '<div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0">'
-                  +     '<span style="font-size:16px;line-height:1">📄</span>'
+                  +   '<div style="display:flex;align-items:center;gap:6px;flex:1;min-width:0">'
+                  +     '<span style="font-size:9px;color:#bbb;display:inline-block;width:14px;text-align:center">▶</span>'
                   +     '<div style="min-width:0">'
                   +       '<div style="font-size:12px;color:#202124;font-weight:500">'
                   +         dc + (truck ? ' &nbsp;·&nbsp; ' + truck : '')
