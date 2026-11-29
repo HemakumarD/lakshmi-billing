@@ -682,7 +682,7 @@ label.f .cust-wrap input {
 </div>
 
 <!-- Version badge -->
-<div style="position:fixed;bottom:6px;right:8px;font-size:10px;color:#aaa;z-index:1000;pointer-events:none;">v41</div>
+<div style="position:fixed;bottom:6px;right:8px;font-size:10px;color:#aaa;z-index:1000;pointer-events:none;">v42</div>
 
 <!-- Google Sign-in Prompt Modal -->
 <div id="gSignInModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;align-items:center;justify-content:center;">
@@ -3754,7 +3754,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = InvoiceEng
 
     function saveTcCert() {
       var d = buildCertData();
-      if (!d.product) { alert('Please select a product before saving.'); return; }
+      if (!d.product) { alert('⚠️ Please select a Product first (from the dropdown), then click Save TC.'); return; }
       var list = tcSavedList();
       var entry = {
         id: Date.now(),
@@ -3963,9 +3963,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = InvoiceEng
       renderParamInputs();
       renderTcPreview();   /* always auto-render when product changes */
     });
-    $('tc-preview-btn').addEventListener('click', renderTcPreview);
-    $('tc-save-btn').addEventListener('click', saveTcCert);
-    $('tc-pdf-btn').addEventListener('click', downloadTcPdf);
+    if ($('tc-preview-btn')) $('tc-preview-btn').addEventListener('click', renderTcPreview);
+    if ($('tc-save-btn')) $('tc-save-btn').addEventListener('click', saveTcCert);
+    if ($('tc-pdf-btn')) $('tc-pdf-btn').addEventListener('click', downloadTcPdf);
 
     /* auto-preview on header field changes */
     ['tc-dc', 'tc-truck'].forEach(function (id) {
@@ -3973,8 +3973,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = InvoiceEng
     });
     $('tc-date').addEventListener('change', renderTcPreview);
 
-    $('tc-saved-filter').addEventListener('change', renderTcSaved);
-    $('tc-export-btn').addEventListener('click', exportTcToExcel);
+    if ($('tc-saved-filter')) $('tc-saved-filter').addEventListener('change', renderTcSaved);
+    if ($('tc-export-btn')) $('tc-export-btn').addEventListener('click', exportTcToExcel);
   }());
 
 })();

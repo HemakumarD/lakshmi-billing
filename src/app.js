@@ -2269,7 +2269,7 @@
 
     function saveTcCert() {
       var d = buildCertData();
-      if (!d.product) { alert('Please select a product before saving.'); return; }
+      if (!d.product) { alert('⚠️ Please select a Product first (from the dropdown), then click Save TC.'); return; }
       var list = tcSavedList();
       var entry = {
         id: Date.now(),
@@ -2478,9 +2478,9 @@
       renderParamInputs();
       renderTcPreview();   /* always auto-render when product changes */
     });
-    $('tc-preview-btn').addEventListener('click', renderTcPreview);
-    $('tc-save-btn').addEventListener('click', saveTcCert);
-    $('tc-pdf-btn').addEventListener('click', downloadTcPdf);
+    if ($('tc-preview-btn')) $('tc-preview-btn').addEventListener('click', renderTcPreview);
+    if ($('tc-save-btn')) $('tc-save-btn').addEventListener('click', saveTcCert);
+    if ($('tc-pdf-btn')) $('tc-pdf-btn').addEventListener('click', downloadTcPdf);
 
     /* auto-preview on header field changes */
     ['tc-dc', 'tc-truck'].forEach(function (id) {
@@ -2488,8 +2488,8 @@
     });
     $('tc-date').addEventListener('change', renderTcPreview);
 
-    $('tc-saved-filter').addEventListener('change', renderTcSaved);
-    $('tc-export-btn').addEventListener('click', exportTcToExcel);
+    if ($('tc-saved-filter')) $('tc-saved-filter').addEventListener('change', renderTcSaved);
+    if ($('tc-export-btn')) $('tc-export-btn').addEventListener('click', exportTcToExcel);
   }());
 
 })();
