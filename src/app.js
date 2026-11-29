@@ -2308,6 +2308,7 @@
     }
 
     function loadTcCert(entry) {
+      showView('tc');
       /* Restore agency + product */
       var agSel = $('tc-agency');
       if (agSel) {
