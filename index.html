@@ -492,8 +492,13 @@ function showPage(p) {
     window.scrollTo(0,0);
 }
 
-function startNewInvoice() {
+async function startNewInvoice() {
     S.editingId = null;
+    // Pull latest from Drive before opening form so invoice number is current
+    if (driveToken && driveFileId) {
+        driveSetStatus('⏳ Syncing…');
+        await drivePull();
+    }
     resetForm();
     showPage('new-invoice');
     document.getElementById('form-title').textContent = 'New Invoice';
@@ -553,7 +558,17 @@ function clearImg(type) {
 // ─── Invoice Form ─────────────────────────
 function resetForm() {
     const prefix = S.settings.prefix || 'INV';
-    const n = S.invoices.length + (parseInt(S.settings.startNo) || 1);
+    // Find the highest existing invoice number for this supplier, then +1
+    const startNo = parseInt(S.settings.startNo) || 1;
+    let maxNo = startNo - 1;
+    const curPrefix = prefix + '-';
+    S.invoices.forEach(inv => {
+        if (inv.invNo && inv.invNo.startsWith(curPrefix)) {
+            const num = parseInt(inv.invNo.replace(curPrefix, ''));
+            if (!isNaN(num) && num > maxNo) maxNo = num;
+        }
+    });
+    const n = maxNo + 1;
     setVal('f-inv-no', `${prefix}-${String(n).padStart(3,'0')}`);
     setVal('f-inv-date', todayISO());
     setVal('f-supply-place', S.settings.state || '');
@@ -943,10 +958,24 @@ function driveInit() {
     if (savedToken && savedEmail && cid) {
         driveToken = savedToken;
         driveShowConnected(savedEmail);
-        driveLoadOrPush();
+        // Always pull fresh data from Drive on every app load
+        drivePullOnLoad();
     }
     const cidInput = document.getElementById('gClientId');
     if (cidInput && cid) cidInput.value = cid;
+}
+
+async function drivePullOnLoad() {
+    driveSetStatus('⏳ Syncing…');
+    const fid = await driveFindFile();
+    if (!fid) {
+        // No Drive file yet — push local data up
+        await drivePush('auto');
+    } else {
+        driveFileId = fid;
+        // Always pull from Drive on startup — Drive is the master
+        await drivePull();
+    }
 }
 
 function driveSignIn() {
