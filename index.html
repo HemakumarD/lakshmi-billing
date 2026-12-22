@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Mineral Invoice Manager</title>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script src="https://apis.google.com/js/api.js" async defer></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { font-family: 'Segoe UI', system-ui, sans-serif; background: #f0f4f8; color: #2d3748; }
@@ -161,6 +163,10 @@
 </nav>
 
 <div class="toast" id="toast"></div>
+<div id="drive-bar" style="display:none;background:#e8f5e9;border-bottom:1px solid #c8e6c9;padding:6px 16px;font-size:12px;color:#2e7d32;display:flex;align-items:center;gap:8px;justify-content:space-between;">
+    <span id="drive-bar-text">☁️ Google Drive sync active</span>
+    <span id="drive-sync-status" style="font-size:11px;color:#558b2f;"></span>
+</div>
 
 <!-- ══════════════════════════════════════
      PAGE: INVOICE LIST
@@ -411,6 +417,25 @@
     </div>
 
     <div class="card">
+        <h3>☁️ Google Drive Sync</h3>
+        <p style="font-size:13px;color:#718096;margin-bottom:12px;">Sign in with Google to sync your invoices across all devices automatically.</p>
+        <div id="drive-setup" style="margin-bottom:12px;display:none;">
+            <label style="font-size:12px;font-weight:600;color:#4a5568;display:block;margin-bottom:4px;">Google Client ID <span style="font-weight:400;color:#718096;">(one-time setup)</span></label>
+            <input id="gClientId" type="text" placeholder="Paste your Google OAuth Client ID here" style="width:100%;padding:8px 10px;border:1px solid #cbd5e0;border-radius:6px;font-size:12px;margin-bottom:8px;">
+            <p style="font-size:11px;color:#718096;">Get it from <strong>console.cloud.google.com</strong> → APIs &amp; Services → Credentials → OAuth 2.0 Client ID</p>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+            <button id="btn-drive-signin" class="btn btn-primary btn-sm" onclick="driveSignIn()">🔗 Connect Google Drive</button>
+            <button id="btn-drive-signout" class="btn btn-secondary btn-sm" style="display:none;" onclick="driveSignOut()">🔌 Disconnect</button>
+            <button id="btn-drive-sync" class="btn btn-secondary btn-sm" style="display:none;" onclick="drivePush('manual')">🔄 Sync Now</button>
+            <span id="drive-acct" style="font-size:12px;color:#2e7d32;font-weight:600;"></span>
+        </div>
+        <div id="drive-setup-toggle" style="margin-top:10px;">
+            <button class="btn btn-secondary btn-sm" style="font-size:11px;" onclick="document.getElementById('drive-setup').style.display=document.getElementById('drive-setup').style.display==='none'?'block':'none'">⚙️ Client ID Setup</button>
+        </div>
+    </div>
+
+    <div class="card">
         <h3>Data Backup</h3>
         <p style="font-size:13px;color:#718096;margin-bottom:12px;">All data is saved on this device. Export a backup regularly so you don't lose your invoices.</p>
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
@@ -451,9 +476,11 @@ let rows = []; // current invoice line items
         showPage('settings');
         toast('👋 Welcome! Please fill in your business details first.', 4000);
     }
+    // Drive init after GSI library loads
+    window.addEventListener('load', () => { setTimeout(driveInit, 1500); });
 })();
 
-function persist() { localStorage.setItem('minInvApp', JSON.stringify(S)); }
+function persist() { localStorage.setItem('minInvApp', JSON.stringify(S)); driveScheduleSync(); }
 
 // ─── Navigation ──────────────────────────
 function showPage(p) {
@@ -899,6 +926,180 @@ function toast(msg, ms=2500) {
     el.textContent = msg; el.classList.add('show');
     setTimeout(() => el.classList.remove('show'), ms);
 }
+// ─── Google Drive Sync ────────────────────
+const DRIVE_FILE_NAME = 'mineral-invoice-data.json';
+let driveToken = null;
+let driveFileId = null;
+let driveSyncTimer = null;
+
+function getDriveClientId() {
+    return localStorage.getItem('driveClientId') || '';
+}
+
+function driveInit() {
+    const cid = getDriveClientId();
+    const savedToken = localStorage.getItem('driveToken');
+    const savedEmail = localStorage.getItem('driveEmail');
+    if (savedToken && savedEmail && cid) {
+        driveToken = savedToken;
+        driveShowConnected(savedEmail);
+        driveLoadOrPush();
+    }
+    const cidInput = document.getElementById('gClientId');
+    if (cidInput && cid) cidInput.value = cid;
+}
+
+function driveSignIn() {
+    const cidInput = document.getElementById('gClientId');
+    const cid = (cidInput?.value || '').trim() || getDriveClientId();
+    if (!cid) {
+        document.getElementById('drive-setup').style.display = 'block';
+        toast('⚠️ Please enter your Google Client ID first');
+        return;
+    }
+    localStorage.setItem('driveClientId', cid);
+
+    const client = google.accounts.oauth2.initTokenClient({
+        client_id: cid,
+        scope: 'https://www.googleapis.com/auth/drive.file email profile',
+        hint: 'apr.flyash@gmail.com',
+        callback: async (resp) => {
+            if (resp.error) { toast('❌ Sign-in failed: ' + resp.error); return; }
+            driveToken = resp.access_token;
+            localStorage.setItem('driveToken', driveToken);
+            // Get user email
+            try {
+                const ui = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+                    headers: { Authorization: 'Bearer ' + driveToken }
+                }).then(r => r.json());
+                localStorage.setItem('driveEmail', ui.email || 'Google Account');
+                driveShowConnected(ui.email || 'Google Account');
+            } catch(e) { driveShowConnected('Google Account'); }
+            driveLoadOrPush();
+        }
+    });
+    client.requestAccessToken();
+}
+
+function driveSignOut() {
+    const token = localStorage.getItem('driveToken');
+    if (token) google.accounts.oauth2.revoke(token, ()=>{});
+    driveToken = null; driveFileId = null;
+    localStorage.removeItem('driveToken');
+    localStorage.removeItem('driveEmail');
+    driveShowDisconnected();
+    toast('🔌 Google Drive disconnected');
+}
+
+function driveShowConnected(email) {
+    document.getElementById('btn-drive-signin').style.display = 'none';
+    document.getElementById('btn-drive-signout').style.display = '';
+    document.getElementById('btn-drive-sync').style.display = '';
+    document.getElementById('drive-acct').textContent = '✅ ' + email;
+    const bar = document.getElementById('drive-bar');
+    if (bar) { bar.style.display = 'flex'; document.getElementById('drive-bar-text').textContent = '☁️ Syncing with Google Drive — ' + email; }
+}
+
+function driveShowDisconnected() {
+    document.getElementById('btn-drive-signin').style.display = '';
+    document.getElementById('btn-drive-signout').style.display = 'none';
+    document.getElementById('btn-drive-sync').style.display = 'none';
+    document.getElementById('drive-acct').textContent = '';
+    const bar = document.getElementById('drive-bar');
+    if (bar) bar.style.display = 'none';
+}
+
+async function driveFindFile() {
+    if (!driveToken) return null;
+    try {
+        const q = encodeURIComponent(`name='${DRIVE_FILE_NAME}' and trashed=false`);
+        const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)`, {
+            headers: { Authorization: 'Bearer ' + driveToken }
+        }).then(r => r.json());
+        return res.files && res.files.length ? res.files[0].id : null;
+    } catch(e) { return null; }
+}
+
+async function driveLoadOrPush() {
+    driveSetStatus('⏳ Checking Drive…');
+    const fid = await driveFindFile();
+    if (!fid) {
+        // No file on Drive yet — push local data up
+        await drivePush('auto');
+    } else {
+        driveFileId = fid;
+        // File exists — load from Drive (Drive is source of truth on first connect)
+        await drivePull();
+    }
+}
+
+async function drivePull() {
+    if (!driveToken || !driveFileId) return;
+    driveSetStatus('⬇️ Loading from Drive…');
+    try {
+        const data = await fetch(`https://www.googleapis.com/drive/v3/files/${driveFileId}?alt=media`, {
+            headers: { Authorization: 'Bearer ' + driveToken }
+        }).then(r => r.json());
+        if (data && data.invoices !== undefined) {
+            S = { ...S, ...data };
+            persist();
+            renderList();
+            bindSettings();
+            if (S.settings.sealImg) showImgPrev('seal', S.settings.sealImg);
+            if (S.settings.signImg) showImgPrev('sign', S.settings.signImg);
+            driveSetStatus('✅ Synced ' + new Date().toLocaleTimeString('en-IN', {hour:'2-digit',minute:'2-digit'}));
+            toast('☁️ Invoices loaded from Google Drive');
+        }
+    } catch(e) { driveSetStatus('⚠️ Sync error'); }
+}
+
+async function drivePush(mode) {
+    if (!driveToken) return;
+    const body = JSON.stringify({ invoices: S.invoices, settings: S.settings, _updated: new Date().toISOString() });
+    const meta = JSON.stringify({ name: DRIVE_FILE_NAME, mimeType: 'application/json' });
+    driveSetStatus('⬆️ Saving…');
+    try {
+        if (!driveFileId) driveFileId = await driveFindFile();
+        let res;
+        if (driveFileId) {
+            // Update existing
+            const form = new FormData();
+            form.append('metadata', new Blob([meta], {type:'application/json'}));
+            form.append('file', new Blob([body], {type:'application/json'}));
+            res = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${driveFileId}?uploadType=multipart`, {
+                method: 'PATCH',
+                headers: { Authorization: 'Bearer ' + driveToken },
+                body: form
+            }).then(r => r.json());
+        } else {
+            // Create new
+            const form = new FormData();
+            form.append('metadata', new Blob([meta], {type:'application/json'}));
+            form.append('file', new Blob([body], {type:'application/json'}));
+            res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
+                method: 'POST',
+                headers: { Authorization: 'Bearer ' + driveToken },
+                body: form
+            }).then(r => r.json());
+            if (res.id) driveFileId = res.id;
+        }
+        driveSetStatus('✅ Saved ' + new Date().toLocaleTimeString('en-IN', {hour:'2-digit',minute:'2-digit'}));
+        if (mode === 'manual') toast('☁️ Synced to Google Drive!');
+    } catch(e) { driveSetStatus('⚠️ Save failed'); }
+}
+
+function driveSetStatus(msg) {
+    const el = document.getElementById('drive-sync-status');
+    if (el) el.textContent = msg;
+}
+
+// Auto-sync 3 seconds after any data change
+function driveScheduleSync() {
+    if (!driveToken) return;
+    clearTimeout(driveSyncTimer);
+    driveSyncTimer = setTimeout(() => drivePush('auto'), 3000);
+}
+
 function numWords(n) {
     if (!n) return 'Zero Rupees';
     const a=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
