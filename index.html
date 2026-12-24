@@ -769,6 +769,13 @@ function showPage(p) {
     if (!list.length) {
       var li = document.createElement('li');
       li.className = 'no-match'; li.textContent = 'No match'; ul.appendChild(li); return;
+    }
+    list.forEach(function (name) {
+      var li = document.createElement('li');
+      li.textContent = name;
+      ul.appendChild(li);
+    });
+  }
 async function startNewInvoice() {
     S.editingId = null;
     // Pull latest from Drive before opening form so invoice number is current
